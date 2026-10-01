@@ -1,15 +1,19 @@
-"""Deadline scheduler. All state lives in the DB, so it survives restarts.
-`run_once` is safe to call from several workers: each notification is claimed with
-SELECT ... FOR UPDATE SKIP LOCKED and the UNIQUE constraint prevents duplicate rows."""
+"""Minute tick. All state lives in the DB, so it survives restarts.
+Each notification is claimed with SELECT ... FOR UPDATE SKIP LOCKED; digests are claimed via a UNIQUE row."""
 import asyncio
 import logging
 from datetime import datetime, timedelta
 from sqlalchemy import select
 from app.core.timeutils import utcnow
 from app.database.models import Group, Notification, Task, User
+from app.services import alerts
+from app.services.digest_service import run_deletions, send_due_digests
+from app.services.monitoring_service import daily_size_check
+from app.services.recurring_service import RecurringService
 from app.services.task_service import TaskService
 from app.services.telegram_service import (PermanentSendError, Sender, TemporarySendError, deep_link,
                                            format_group_overdue, format_notification)
+from app.services.wizard_service import WizardService
 
 log = logging.getLogger(__name__)
 MAX_RETRIES = 5
@@ -60,18 +64,24 @@ async def _process_next(session, sender: Sender, bot_username: str, short_name: 
 
 
 async def run_once(session_factory, sender: Sender, bot_username: str, short_name: str = "app",
-                   now: datetime | None = None) -> dict:
+                   now: datetime | None = None, default_tz: str = "Asia/Almaty") -> dict:
     now = now or utcnow()
     async with session_factory() as s:
         overdue = await TaskService.mark_overdue(s, now)
+        spawned = await RecurringService.spawn_due(s, now)  # creates tasks + their notifications
+        await WizardService.purge_expired(s, now)
         await s.commit()
+    digests = await send_due_digests(session_factory, sender, now, default_tz)
+    deleted = await run_deletions(session_factory, sender, now)
     processed = 0
     while processed < BATCH_LIMIT:
         async with session_factory() as s:
             if not await _process_next(s, sender, bot_username, short_name, now):
                 break
         processed += 1
-    return {"overdue": len(overdue), "processed": processed}
+    await daily_size_check(session_factory, getattr(sender, "bot", None), now)
+    return {"overdue": len(overdue), "recurring_created": spawned, "digests": digests, "deleted": deleted,
+            "processed": processed}
 
 
 async def run_forever(session_factory, sender: Sender, bot_username: str, short_name: str = "app",
@@ -79,6 +89,7 @@ async def run_forever(session_factory, sender: Sender, bot_username: str, short_
     while True:
         try:
             await run_once(session_factory, sender, bot_username, short_name)
-        except Exception:  # keep the loop alive on DB/network hiccups
+        except Exception as e:  # keep the loop alive on DB/network hiccups
             log.exception("scheduler tick failed")
+            await alerts.notify_admin(getattr(sender, "bot", None), "scheduler", e)
         await asyncio.sleep(interval)

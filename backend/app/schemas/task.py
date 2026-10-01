@@ -49,6 +49,8 @@ class TaskOut(BaseModel):
     assignee: UserOut | None
     can_complete: bool
     can_manage: bool
+    subtasks_total: int = 0
+    subtasks_done: int = 0
 
 
 class TaskCreate(BaseModel):

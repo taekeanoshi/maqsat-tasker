@@ -1,8 +1,9 @@
 import logging
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
-from app.api import auth, dashboard, groups, tasks, users
+from app.api import auth, dashboard, features, groups, tasks, users
 from app.core import errors as E
+from app.services import alerts
 from app.services.access import GroupNotFound
 
 log = logging.getLogger(__name__)
@@ -12,7 +13,7 @@ STATUS = {E.TaskNotFound: 404, GroupNotFound: 404, E.Forbidden: 403, E.NotMember
 
 def install_api(app: FastAPI) -> None:
     api = APIRouter(prefix="/api/v1")
-    for r in (users.router, groups.router, tasks.router, dashboard.router):
+    for r in (users.router, groups.router, tasks.router, dashboard.router, features.router):
         api.include_router(r)
     app.include_router(api)
 
@@ -22,6 +23,8 @@ def install_api(app: FastAPI) -> None:
                             status_code=STATUS.get(type(exc), 400))
 
     @app.exception_handler(Exception)
-    async def unexpected(_: Request, exc: Exception):  # never leak stack traces to clients
+    async def unexpected(request: Request, exc: Exception):  # never leak stack traces to clients
         log.exception("unhandled error")
+        sender = getattr(request.app.state, "sender", None)
+        await alerts.notify_admin(getattr(sender, "bot", None), f"api:{request.url.path}", exc)
         return JSONResponse({"detail": "Внутренняя ошибка сервера.", "code": "InternalError"}, status_code=500)

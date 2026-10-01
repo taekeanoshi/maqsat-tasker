@@ -13,11 +13,13 @@ from aiogram import Bot  # noqa: E402
 from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats, MenuButtonWebApp, WebAppInfo  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 
-GROUP = [("task", "Создать задачу"), ("tasks", "Задачи команды"), ("mytasks", "Мои задачи"),
+GROUP = [("task", "Создать задачу (по шагам)"), ("tasks", "Задачи команды"), ("mytasks", "Мои задачи"),
          ("done", "Отметить выполненной"), ("cancel", "Отменить задачу"), ("deadline", "Изменить дедлайн"),
-         ("assign", "Переназначить (ответом)"), ("taskinfo", "Подробности задачи"),
+         ("assign", "Переназначить (ответом)"), ("taskinfo", "Подробности задачи"), ("sub", "Чек-лист задачи"),
+         ("repeats", "Повторяющиеся задачи"), ("stats", "Статистика и нагрузка"), ("digest", "Сводки группы"),
          ("timezone", "Часовой пояс группы"), ("app", "Открыть приложение"), ("help", "Справка")]
-PRIVATE = [("start", "Подключить уведомления"), ("mytasks", "Мои задачи"), ("app", "Открыть приложение"),
+PRIVATE = [("start", "Подключить уведомления"), ("task", "Создать задачу"), ("mytasks", "Мои задачи"),
+           ("digest", "Личные сводки"), ("id", "Мой Telegram ID"), ("app", "Открыть приложение"),
            ("help", "Справка")]
 
 
@@ -35,7 +37,7 @@ async def main(mode: str) -> None:
             if not (s.backend_url and s.webhook_secret):
                 sys.exit("BACKEND_URL and WEBHOOK_SECRET must be set for webhook mode")
             await bot.set_webhook(f"{s.backend_url.rstrip('/')}/telegram/webhook", secret_token=s.webhook_secret,
-                                  allowed_updates=["message"], drop_pending_updates=False)
+                                  allowed_updates=["message", "callback_query"], drop_pending_updates=False)
             print("Webhook set:", (await bot.get_webhook_info()).url)
         else:
             await bot.delete_webhook()

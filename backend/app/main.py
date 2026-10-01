@@ -5,11 +5,14 @@ from urllib.parse import urlparse
 from aiogram.types import Update
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.api.setup import install_api
 from app.bot.setup import build_bot, build_dispatcher
 from app.core.config import get_settings
 from app.database.session import SessionLocal
 from app.scheduler.deadline_scheduler import run_once
+from app.services import alerts
+from app.services.monitoring_service import db_ping
 from app.services.telegram_service import TelegramSender
 
 logging.basicConfig(level=logging.INFO)
@@ -25,13 +28,13 @@ async def lifespan(app: FastAPI):
     await bot.session.close()
 
 
-app = FastAPI(title="Maqsat Tasker API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Maqsat Tasker API", version="0.3.0", lifespan=lifespan)
 app.state.session_factory, app.state.sender, app.state.settings = SessionLocal, sender, settings
 
 if settings.mini_app_url:
     u = urlparse(settings.mini_app_url)
     app.add_middleware(CORSMiddleware, allow_origins=[f"{u.scheme}://{u.netloc}"],
-                       allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
+                       allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 install_api(app)
 
 
@@ -45,11 +48,26 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/health/db")
+async def health_db():
+    """For external monitors (e.g. cron-job.org with failure e-mails): 200 = database reachable."""
+    try:
+        async with SessionLocal() as s:
+            return await db_ping(s)
+    except Exception as e:
+        await alerts.notify_admin(bot, "health/db", e)
+        return JSONResponse({"status": "error", "code": type(e).__name__}, status_code=503)
+
+
 @app.post("/telegram/webhook")
 async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: str | None = Header(default=None)):
     _check(settings.webhook_secret, x_telegram_bot_api_secret_token)
     update = Update.model_validate(await request.json(), context={"bot": bot})
-    await dp.feed_update(bot, update)
+    try:
+        await dp.feed_update(bot, update)
+    except Exception as e:
+        await alerts.notify_admin(bot, "webhook", e)
+        raise
     return {"ok": True}
 
 
@@ -59,4 +77,9 @@ async def cron_tick(x_cron_secret: str | None = Header(default=None), authorizat
     <CRON_SECRET>`) or any external cron with header `X-Cron-Secret: <CRON_SECRET>`."""
     bearer = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
     _check(settings.cron_secret, x_cron_secret or bearer)
-    return await run_once(SessionLocal, sender, settings.bot_username, settings.miniapp_short_name)
+    try:
+        return await run_once(SessionLocal, sender, settings.bot_username, settings.miniapp_short_name,
+                              default_tz=settings.default_timezone)
+    except Exception as e:
+        await alerts.notify_admin(bot, "cron", e)
+        raise
