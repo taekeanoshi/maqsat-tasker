@@ -1,7 +1,24 @@
 import sys
 from functools import lru_cache
-from pydantic import ValidationError
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DROP_QUERY = {"sslmode", "pgbouncer", "supa", "connect_timeout"}  # libpq-only options asyncpg rejects
+
+
+def normalize_database_url(url: str) -> str:
+    """Accept the URL as copied from Supabase (postgresql://...) and make it use the asyncpg driver."""
+    url = url.strip().strip("'\"")
+    for prefix in ("postgresql+psycopg2://", "postgresql+psycopg://", "postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            url = "postgresql+asyncpg://" + url[len(prefix):]
+            break
+    if url.startswith("postgresql+asyncpg://") and "?" in url:
+        parts = urlsplit(url)
+        query = [(k, v) for k, v in parse_qsl(parts.query) if k not in _DROP_QUERY]
+        url = urlunsplit(parts._replace(query=urlencode(query)))
+    return url
 
 
 class Settings(BaseSettings):
@@ -22,6 +39,16 @@ class Settings(BaseSettings):
     webhook_secret: str = ""
     cron_secret: str = ""
     db_null_pool: bool = False  # set true on serverless hosts / Supabase transaction pooler
+
+    @field_validator("bot_token")
+    @classmethod
+    def _strip_token(cls, v: str) -> str:
+        return v.strip().strip("'\"")
+
+    @field_validator("database_url")
+    @classmethod
+    def _async_driver(cls, v: str) -> str:
+        return normalize_database_url(v)
 
 
 @lru_cache
