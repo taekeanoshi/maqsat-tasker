@@ -53,8 +53,10 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
     return {"ok": True}
 
 
-@app.post("/internal/cron/tick")
-async def cron_tick(x_cron_secret: str | None = Header(default=None)):
-    """Called every minute by an external cron (Vercel Cron / cron-job.org) in serverless setups."""
-    _check(settings.cron_secret, x_cron_secret)
+@app.api_route("/internal/cron/tick", methods=["GET", "POST"])
+async def cron_tick(x_cron_secret: str | None = Header(default=None), authorization: str | None = Header(default=None)):
+    """Scheduler tick for serverless hosts. Call every minute from Vercel Cron (sends `Authorization: Bearer
+    <CRON_SECRET>`) or any external cron with header `X-Cron-Secret: <CRON_SECRET>`."""
+    bearer = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
+    _check(settings.cron_secret, x_cron_secret or bearer)
     return await run_once(SessionLocal, sender, settings.bot_username, settings.miniapp_short_name)

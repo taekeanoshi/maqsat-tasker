@@ -1,0 +1,20 @@
+# PostgreSQL lives in Supabase: no database container here. Fill .env first (see .env.example).
+services:
+  api:
+    build: ./backend
+    env_file: .env
+    ports: ["8000:8000"]
+    restart: unless-stopped
+  worker:            # Telegram long polling + deadline scheduler (survives restarts: state is in the DB)
+    build: ./backend
+    env_file: .env
+    command: ["python", "run_polling.py"]
+    restart: unless-stopped
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${BACKEND_URL}
+        VITE_BOT_USERNAME: ${BOT_USERNAME:-maksatasker_bot}
+    ports: ["8080:80"]
+    restart: unless-stopped

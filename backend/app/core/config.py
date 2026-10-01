@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     miniapp_short_name: str = "app"
     webhook_secret: str = ""
     cron_secret: str = ""
+    db_null_pool: bool = False  # set true on serverless hosts / Supabase transaction pooler
 
 
 @lru_cache
