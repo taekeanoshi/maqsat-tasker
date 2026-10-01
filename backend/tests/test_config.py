@@ -24,3 +24,13 @@ def test_asyncpg_and_sqlite_urls_untouched():
 def test_settings_applies_normalization():
     s = Settings(bot_token=" 1:abc ", database_url="postgresql://u:p@h:6543/db")
     assert s.database_url.startswith("postgresql+asyncpg://") and s.bot_token == "1:abc"
+
+
+def test_public_urls_get_https_and_lose_trailing_slash():
+    from app.core.config import normalize_public_url
+    assert normalize_public_url("maqsat-tasker.vercel.app") == "https://maqsat-tasker.vercel.app"
+    assert normalize_public_url(" https://maqsat-tasker.vercel.app/ ") == "https://maqsat-tasker.vercel.app"
+    assert normalize_public_url("") == ""
+    s = Settings(bot_token="1:a", database_url="sqlite+aiosqlite://", mini_app_url="app.example.com",
+                 backend_url="api.example.com/")
+    assert s.mini_app_url == "https://app.example.com" and s.backend_url == "https://api.example.com"

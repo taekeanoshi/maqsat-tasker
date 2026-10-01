@@ -21,6 +21,14 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+def normalize_public_url(url: str) -> str:
+    """'maqsat-tasker.vercel.app/' -> 'https://maqsat-tasker.vercel.app' (Telegram requires HTTPS)."""
+    url = url.strip().strip("'\"").rstrip("/")
+    if url and not url.lower().startswith(("http://", "https://")):
+        url = "https://" + url
+    return url
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -44,6 +52,11 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_token(cls, v: str) -> str:
         return v.strip().strip("'\"")
+
+    @field_validator("backend_url", "mini_app_url")
+    @classmethod
+    def _public_url(cls, v: str) -> str:
+        return normalize_public_url(v)
 
     @field_validator("database_url")
     @classmethod
