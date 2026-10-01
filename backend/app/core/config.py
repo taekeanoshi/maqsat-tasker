@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     mini_app_url: str = ""
     environment: str = "development"
     initdata_max_age_seconds: int = 3600
+    bot_username: str = "maksatasker_bot"
+    miniapp_short_name: str = "app"
+    webhook_secret: str = ""
+    cron_secret: str = ""
 
 
 @lru_cache
