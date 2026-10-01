@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Palette comes from the Telegram theme; fallbacks are used outside Telegram. */
+:root {
+  --bg: var(--tg-theme-bg-color, #ffffff);
+  --fg: var(--tg-theme-text-color, #17191d);
+  --hint: var(--tg-theme-hint-color, #858a93);
+  --surface: var(--tg-theme-secondary-bg-color, #f1f2f5);
+  --accent: var(--tg-theme-button-color, #2a6fdb);
+  --accent-fg: var(--tg-theme-button-text-color, #ffffff);
+  --danger: var(--tg-theme-destructive-text-color, #d64545);
+  --warn: #c98a12;
+  --ok: #2e9a5e;
+  --line: rgba(128, 128, 128, 0.2);
+  color-scheme: light;
+}
+[data-scheme="dark"] { color-scheme: dark; --warn: #e0a83a; --ok: #4cbb7f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) {
+    --bg: var(--tg-theme-bg-color, #17191d);
+    --fg: var(--tg-theme-text-color, #f2f3f5);
+    --hint: var(--tg-theme-hint-color, #8d929b);
+    --surface: var(--tg-theme-secondary-bg-color, #22252b);
+  }
+}
+
+html, body { background: var(--bg); color: var(--fg); }
+body { margin: 0; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+.tnum { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+input, select, textarea { font: inherit; color: inherit; }
+.field {
+  @apply w-full rounded-lg bg-surface px-3 py-2.5 text-[15px] outline-none border border-transparent focus:border-accent;
+}
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[15px] font-medium disabled:opacity-50; }
+.btn-primary { @apply btn bg-accent text-accent-fg; }
+.btn-quiet { @apply btn bg-surface text-fg; }
+.btn-danger { @apply btn bg-surface text-danger; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
