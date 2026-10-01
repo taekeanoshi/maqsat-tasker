@@ -36,6 +36,8 @@ export function Sidebar() {
       <NavLink to="/tasks" end className={side}>Задачи</NavLink>
       <NavLink to="/my" className={side}>Мои задачи</NavLink>
       <NavLink to="/team" className={side}>Команда</NavLink>
+      <NavLink to="/stats" className={side}>Статистика</NavLink>
+      <NavLink to="/repeats" className={side}>Повторы</NavLink>
       <NavLink to="/profile" className={side}>Настройки</NavLink>
       <NavLink to="/tasks/new" className="btn-primary mt-4">Новая задача</NavLink>
     </aside>

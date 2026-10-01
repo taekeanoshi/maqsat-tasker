@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ErrorState, Loading } from "../components/States";
 import { useMe } from "../hooks/useApi";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -31,6 +32,11 @@ export default function Profile() {
           </>
         )}
       </section>
+
+      <nav className="divide-y divide-line rounded-xl bg-surface" aria-label="Разделы">
+        <Link to="/repeats" className="flex items-center justify-between px-4 py-3 text-[15px]">🔁 Повторяющиеся задачи <span className="text-hint" aria-hidden>›</span></Link>
+        <Link to="/stats" className="flex items-center justify-between px-4 py-3 text-[15px]">📈 Статистика и нагрузка <span className="text-hint" aria-hidden>›</span></Link>
+      </nav>
 
       <section>
         <h2 className="mb-2 text-[15px] font-semibold">Рабочие пространства</h2>

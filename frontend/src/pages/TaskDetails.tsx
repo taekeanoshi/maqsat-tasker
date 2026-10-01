@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
+import { Checklist } from "../components/Checklist";
 import { ErrorState, Loading } from "../components/States";
 import { PriorityMark, StatusBadge } from "../components/StatusBadge";
 import { useMembers, useTask, useTaskAction } from "../hooks/useApi";
@@ -71,6 +72,8 @@ function Details({ task, tz }: { task: Task; tz: string }) {
       )}
 
       {task.description && <p className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed">{task.description}</p>}
+
+      <Checklist task={task} />
 
       <dl className="mt-5 divide-y divide-line">
         {rows.map(([k, v]) => (

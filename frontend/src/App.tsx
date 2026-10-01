@@ -8,6 +8,8 @@ import CreateTask from "./pages/CreateTask";
 import Dashboard from "./pages/Dashboard";
 import MyTasks from "./pages/MyTasks";
 import Profile from "./pages/Profile";
+import Repeats from "./pages/Repeats";
+import Stats from "./pages/Stats";
 import TaskDetails from "./pages/TaskDetails";
 import Tasks from "./pages/Tasks";
 import Team from "./pages/Team";
@@ -25,6 +27,7 @@ function useDeepLink() {
     handled.current = true;
     const p = startParam();
     if (p?.startsWith("task_")) navigate(`/tasks/${p.slice(5)}`, { replace: true });
+    else if (p === "stats") navigate("/stats", { replace: true });
   }, [navigate]);
 }
 
@@ -68,6 +71,8 @@ function Gate() {
         <Route path="my" element={<MyTasks />} />
         <Route path="team" element={<Team />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="stats" element={<Stats />} />
+        <Route path="repeats" element={<Repeats />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

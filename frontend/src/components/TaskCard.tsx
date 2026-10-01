@@ -26,6 +26,9 @@ export function TaskCard({ task, tz }: { task: Task; tz: string }) {
         <span>👤 {displayName(task.assignee)}</span>
         {task.deadline && <span>📅 {fmtDate(task.deadline, tz)}</span>}
         {(task.priority === "HIGH" || task.priority === "URGENT") && <PriorityMark priority={task.priority} />}
+        {task.subtasks_total > 0 && (
+          <span className="tnum" aria-label={`Чек-лист: ${task.subtasks_done} из ${task.subtasks_total}`}>☑️ {task.subtasks_done}/{task.subtasks_total}</span>
+        )}
       </div>
     </Link>
   );

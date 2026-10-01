@@ -15,7 +15,10 @@ export default function Team() {
 
   return (
     <div>
-      <h1 className="mb-4 text-[22px] font-bold">Команда</h1>
+      <div className="mb-4 flex items-baseline justify-between">
+        <h1 className="text-[22px] font-bold">Команда</h1>
+        <Link to="/stats" className="text-[14px] text-accent">Статистика и нагрузка</Link>
+      </div>
       {members.length === 0 ? <Empty>Участники появятся, когда напишут в группе.</Empty> : (
         <ul className="divide-y divide-line rounded-xl bg-surface">
           {members.map((m) => (

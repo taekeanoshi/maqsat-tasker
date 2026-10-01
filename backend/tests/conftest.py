@@ -42,9 +42,14 @@ async def world(session):
 
 class FakeSender:
     def __init__(self, fail=None):
-        self.sent, self.fail = [], fail  # fail: exception instance to raise for DMs
+        self.sent, self.fail, self.deleted = [], fail, []  # fail: exception instance to raise for DMs
 
-    async def send(self, chat_id, text, link=None):
+    async def send(self, chat_id, text, link=None, html=False):
         if self.fail and chat_id > 0:
             raise self.fail
         self.sent.append((chat_id, text, link))
+        return 1000 + len(self.sent)
+
+    async def delete(self, chat_id, message_id):
+        self.deleted.append((chat_id, message_id))
+        return True
