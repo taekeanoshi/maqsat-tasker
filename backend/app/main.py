@@ -1,8 +1,11 @@
 import hmac
 import logging
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 from aiogram.types import Update
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from app.api.setup import install_api
 from app.bot.setup import build_bot, build_dispatcher
 from app.core.config import get_settings
 from app.database.session import SessionLocal
@@ -22,7 +25,14 @@ async def lifespan(app: FastAPI):
     await bot.session.close()
 
 
-app = FastAPI(title="Maqsat Tasker API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Maqsat Tasker API", version="0.2.0", lifespan=lifespan)
+app.state.session_factory, app.state.sender, app.state.settings = SessionLocal, sender, settings
+
+if settings.mini_app_url:
+    u = urlparse(settings.mini_app_url)
+    app.add_middleware(CORSMiddleware, allow_origins=[f"{u.scheme}://{u.netloc}"],
+                       allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
+install_api(app)
 
 
 def _check(secret_expected: str, provided: str | None):
