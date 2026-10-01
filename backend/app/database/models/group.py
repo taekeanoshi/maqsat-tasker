@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from .base import Base, IdMixin, TimestampMixin, UTCDateTime
 
@@ -10,6 +10,7 @@ class Group(Base, IdMixin, TimestampMixin):
     telegram_chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     title: Mapped[str | None] = mapped_column(String)
     timezone: Mapped[str] = mapped_column(String, default="Asia/Almaty")
+    digest_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class GroupMember(Base, IdMixin):

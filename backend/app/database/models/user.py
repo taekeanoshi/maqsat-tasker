@@ -10,3 +10,4 @@ class User(Base, IdMixin, TimestampMixin):
     first_name: Mapped[str | None] = mapped_column(String)
     last_name: Mapped[str | None] = mapped_column(String)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    digest_dm: Mapped[bool] = mapped_column(Boolean, default=True)

@@ -20,19 +20,23 @@ class TemporarySendError(Exception):
 
 
 class Sender(Protocol):
-    async def send(self, chat_id: int, text: str, link: str | None = None) -> None: ...
+    async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False) -> int | None: ...
+
+    async def delete(self, chat_id: int, message_id: int) -> bool: ...
 
 
 class TelegramSender:
     def __init__(self, bot: Bot):
         self.bot = bot
 
-    async def send(self, chat_id: int, text: str, link: str | None = None) -> None:
+    async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False) -> int | None:
         markup = None
         if link:
             markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📋 Открыть задачу", url=link)]])
         try:
-            await self.bot.send_message(chat_id, text, reply_markup=markup)
+            msg = await self.bot.send_message(chat_id, text, reply_markup=markup,
+                                              parse_mode="HTML" if html else None)
+            return msg.message_id
         except TelegramForbiddenError as e:
             raise PermanentSendError(str(e)) from e
         except TelegramRetryAfter as e:
@@ -43,6 +47,16 @@ class TelegramSender:
             raise TemporarySendError(str(e)) from e
         except TelegramAPIError as e:  # 5xx and other API errors
             raise TemporarySendError(str(e)) from e
+
+    async def delete(self, chat_id: int, message_id: int) -> bool:
+        """True when the message is gone (deleted now, already deleted or no longer deletable)."""
+        try:
+            await self.bot.delete_message(chat_id, message_id)
+            return True
+        except (TelegramBadRequest, TelegramForbiddenError):
+            return True
+        except (TelegramAPIError, asyncio.TimeoutError):
+            return False
 
 
 def deep_link(bot_username: str, short_name: str, task_id) -> str:

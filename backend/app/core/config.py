@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     webhook_secret: str = ""
     cron_secret: str = ""
     db_null_pool: bool = False  # set true on serverless hosts / Supabase transaction pooler
+    admin_chat_id: str = ""  # Telegram id that receives failure alerts (get it with /id)
+    db_size_alert_mb: int = 350  # Supabase Free = 500 MB; alert at ~70%
 
     @field_validator("bot_token")
     @classmethod
