@@ -10,27 +10,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from aiogram import Bot  # noqa: E402
-from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats, MenuButtonWebApp, WebAppInfo  # noqa: E402
+from aiogram.types import MenuButtonWebApp, WebAppInfo  # noqa: E402
+from app.bot.commands import apply as apply_commands  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
-
-GROUP = [("task", "Создать задачу (по шагам)"), ("tasks", "Задачи команды"), ("mytasks", "Мои задачи"),
-         ("done", "Отметить выполненной"), ("cancel", "Отменить задачу"), ("deadline", "Изменить дедлайн"),
-         ("assign", "Переназначить (ответом)"), ("taskinfo", "Подробности задачи"), ("sub", "Чек-лист задачи"),
-         ("repeats", "Повторяющиеся задачи"), ("stats", "Статистика и нагрузка"), ("digest", "Сводки группы"),
-         ("timezone", "Часовой пояс группы"), ("app", "Открыть приложение"), ("help", "Справка")]
-PRIVATE = [("start", "Подключить уведомления"), ("task", "Создать задачу"), ("mytasks", "Мои задачи"),
-           ("digest", "Личные сводки"), ("id", "Мой Telegram ID"), ("app", "Открыть приложение"),
-           ("help", "Справка")]
-
 
 async def main(mode: str) -> None:
     s = get_settings()
     bot = Bot(s.bot_token)
     try:
-        await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in GROUP],
-                                  scope=BotCommandScopeAllGroupChats())
-        await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in PRIVATE],
-                                  scope=BotCommandScopeAllPrivateChats())
+        await apply_commands(bot)
         if s.mini_app_url:
             await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Задачи", web_app=WebAppInfo(url=s.mini_app_url)))
         if mode == "webhook":

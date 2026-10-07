@@ -72,3 +72,32 @@ class ScheduledDeletion(Base, IdMixin):
     delete_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class Reminder(Base, IdMixin):
+    """Personal reminder set with /remind; delivered to the user's private chat."""
+    __tablename__ = "reminders"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    origin_chat_id: Mapped[int | None] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    event_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    remind_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    lead: Mapped[str] = mapped_column(String, default="AT")  # AT | H1 | D1 | CUSTOM
+    status: Mapped[str] = mapped_column(String, default="PENDING")  # PENDING | SENT | FAILED | CANCELLED
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    retry_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class ReminderDraft(Base, IdMixin):
+    __tablename__ = "reminder_drafts"
+    __table_args__ = (UniqueConstraint("chat_id", "user_id", name="uq_reminder_draft_chat_user"),)
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    step: Mapped[str] = mapped_column(String, default="WHEN")  # WHEN | TEXT | LEAD | CUSTOM
+    event_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    text: Mapped[str | None] = mapped_column(Text)
+    message_id: Mapped[int | None] = mapped_column(BigInteger)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

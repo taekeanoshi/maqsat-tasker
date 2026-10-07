@@ -66,13 +66,13 @@ async def try_delete(message: Message) -> None:
 
 
 async def kick_delivery(session_factory, bot) -> None:
-    """Deliver fresh notifications right away instead of waiting for the next cron tick."""
-    from app.scheduler.deadline_scheduler import run_once
+    """Deliver fresh notifications right away instead of waiting for the next cron tick (delivery only)."""
+    from app.scheduler.deadline_scheduler import deliver_pending
     from app.services.telegram_service import TelegramSender
     s = get_settings()
     try:
-        await run_once(session_factory, TelegramSender(bot), s.bot_username, s.miniapp_short_name,
-                       default_tz=s.default_timezone)
+        await deliver_pending(session_factory, TelegramSender(bot), s.bot_username, s.miniapp_short_name,
+                              default_tz=s.default_timezone)
     except Exception as e:
         log.exception("immediate delivery failed (cron will retry)")
         await alerts.notify_admin(bot, "kick_delivery", e)

@@ -15,6 +15,10 @@ RE_DATE = re.compile(r"(?<![\d:.])(\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2}))?(?![\d
 RE_REL = re.compile(r"(?<!\w)(сегодня|завтра|послезавтра)(?!\w)", re.I)
 RE_WD = re.compile(r"(?<!\w)(понедельник\w*|вторник\w*|сред[аыуе](?!\w)|четверг\w*|пятниц\w*|суббот\w*|"
                    r"воскресень\w*|пн|вт|ср|чт|пт|сб|вс)(?!\w)", re.I)
+RE_MONTH = re.compile(r"(?<![\d\w])(\d{1,2})\s+(янв\w*|фев\w*|мар\w*|апр\w*|ма[йяе](?!\w)|июн\w*|июл\w*|авг\w*|"
+                      r"сен\w*|окт\w*|ноя\w*|дек\w*)(?:\s+(\d{4})(?:\s*г(?:ода|\.)?)?)?(?!\w)", re.I)
+_MONTHS = {"янв": 1, "фев": 2, "мар": 3, "апр": 4, "ма": 5, "июн": 6, "июл": 7, "авг": 8, "сен": 9, "окт": 10,
+           "ноя": 11, "дек": 12}
 RE_HHMM = re.compile(r"(?<![\d.])([01]?\d|2[0-3]):([0-5]\d)(?!\d)")
 RE_HOUR_PERIOD = re.compile(r"(?<!\w)(?:в|к)\s+(\d{1,2})\s*(?:час\w*\s*)?(утра|дня|вечера|ночи)(?!\w)", re.I)
 RE_HOUR = re.compile(r"(?<!\w)(?:в|к)\s+(\d{1,2})\s+час\w*(?!\w)", re.I)
@@ -85,6 +89,17 @@ def find_deadline(text: str, tz_name: str, now: datetime) -> DeadlineHit | None:
             spans.append(m.span())
         except ValueError:
             day = None
+    if day is None and (m := RE_MONTH.search(text)):
+        word = m[2].lower()
+        month = _MONTHS.get(word[:3]) or _MONTHS["ма"]
+        try:
+            year = int(m[3]) if m[3] else today.year
+            day = date(year, month, int(m[1]))
+            if not m[3] and day < today:
+                day = date(year + 1, month, int(m[1]))
+            spans.append(m.span())
+        except ValueError:
+            day = None
     if day is None and (m := RE_REL.search(text)):
         day = today + timedelta(days={"сегодня": 0, "завтра": 1, "послезавтра": 2}[m[1].lower()])
         spans.append(m.span())
@@ -109,5 +124,5 @@ def find_deadline(text: str, tz_name: str, now: datetime) -> DeadlineHit | None:
 def parse_deadline_input(text: str, tz_name: str, now: datetime) -> datetime:
     hit = find_deadline(text or "", tz_name, now)
     if hit is None:
-        raise InvalidDeadline("Не понял время. Примеры: 18:00, завтра 10:00, пятница 15:00, 05.10 18:00, через 2 часа")
+        raise InvalidDeadline("Не понял время. Примеры: 18:00, завтра 10:00, пятница 15:00, 05.10 18:00, 21 октября 11:50, через 2 часа")
     return hit.at

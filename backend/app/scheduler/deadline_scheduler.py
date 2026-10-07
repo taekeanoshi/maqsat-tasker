@@ -4,15 +4,18 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from sqlalchemy import select
+from app.core.config import get_settings
+from app.core.quiet import is_quiet, quiet_ends
 from app.core.timeutils import utcnow
 from app.database.models import Group, Notification, Task, User
 from app.services import alerts
 from app.services.digest_service import run_deletions, send_due_digests
 from app.services.monitoring_service import daily_size_check
 from app.services.recurring_service import RecurringService
+from app.services.reminder_service import ReminderService, deliver_due_reminders
 from app.services.task_service import TaskService
-from app.services.telegram_service import (PermanentSendError, Sender, TemporarySendError, deep_link,
-                                           format_group_overdue, format_notification)
+from app.services.telegram_service import (GCAL_BUTTON, PermanentSendError, Sender, TemporarySendError,
+                                           deep_link, format_group_overdue, format_notification, task_gcal_link)
 from app.services.wizard_service import WizardService
 
 log = logging.getLogger(__name__)
@@ -39,10 +42,19 @@ async def _process_next(session, sender: Sender, bot_username: str, short_name: 
         await session.commit()
         return True
     group = await session.get(Group, task.group_id)
+    quiet = get_settings().quiet_hours
+    if is_quiet(now, group.timezone, quiet):  # automatic messages wait until the quiet hours are over
+        n.scheduled_at = quiet_ends(now, group.timezone, quiet)
+        await session.commit()
+        return True
     link = deep_link(bot_username, short_name, task.id)
     final = False
+    buttons = None
+    if n.notification_type == "TASK_ASSIGNED" and (gl := task_gcal_link(task, link)):
+        buttons = [(GCAL_BUTTON, gl)]
     try:
-        await sender.send(user.telegram_id, format_notification(n.notification_type, task, group.timezone), link)
+        await sender.send(user.telegram_id, format_notification(n.notification_type, task, group.timezone), link,
+                          buttons=buttons)
         n.status, n.sent_at, n.last_error, final = "SENT", now, None, True
     except PermanentSendError as e:
         n.status, n.last_error, final = "FAILED", str(e)[:500], True  # no infinite retry loop
@@ -63,6 +75,19 @@ async def _process_next(session, sender: Sender, bot_username: str, short_name: 
     return True
 
 
+async def deliver_pending(session_factory, sender: Sender, bot_username: str, short_name: str,
+                          now: datetime | None = None, default_tz: str = "Asia/Almaty") -> int:
+    """Only the delivery part of the tick: used right after a bot action so the reply is not slowed down."""
+    now = now or utcnow()
+    processed = 0
+    while processed < BATCH_LIMIT:
+        async with session_factory() as s:
+            if not await _process_next(s, sender, bot_username, short_name, now):
+                break
+        processed += 1
+    return processed
+
+
 async def run_once(session_factory, sender: Sender, bot_username: str, short_name: str = "app",
                    now: datetime | None = None, default_tz: str = "Asia/Almaty") -> dict:
     now = now or utcnow()
@@ -70,18 +95,17 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
         overdue = await TaskService.mark_overdue(s, now)
         spawned = await RecurringService.spawn_due(s, now)  # creates tasks + their notifications
         await WizardService.purge_expired(s, now)
+        await ReminderService.purge_expired_drafts(s, now)
         await s.commit()
+    reminders = await deliver_due_reminders(session_factory, sender, now, default_tz)
     digests = await send_due_digests(session_factory, sender, now, default_tz)
     deleted = await run_deletions(session_factory, sender, now)
-    processed = 0
-    while processed < BATCH_LIMIT:
-        async with session_factory() as s:
-            if not await _process_next(s, sender, bot_username, short_name, now):
-                break
-        processed += 1
+    processed = await deliver_pending(session_factory, sender, bot_username, short_name, now, default_tz)
     await daily_size_check(session_factory, getattr(sender, "bot", None), now)
+    from app.bot.commands import sync_if_needed
+    await sync_if_needed(session_factory, getattr(sender, "bot", None))
     return {"overdue": len(overdue), "recurring_created": spawned, "digests": digests, "deleted": deleted,
-            "processed": processed}
+            "processed": processed, "reminders": reminders}
 
 
 async def run_forever(session_factory, sender: Sender, bot_username: str, short_name: str = "app",

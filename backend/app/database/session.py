@@ -22,7 +22,9 @@ def _describe(url: str) -> str:
 
 log.warning("DB target: %s", _describe(_s.database_url))
 
-_kwargs: dict = {"pool_pre_ping": True}
+_kwargs: dict = {"pool_pre_ping": True, "pool_size": 3, "max_overflow": 2, "pool_recycle": 240}
+if _s.database_url.startswith("sqlite"):
+    _kwargs = {}
 if _s.db_null_pool:
     _kwargs = {"poolclass": NullPool}  # serverless: no connections kept between invocations
 

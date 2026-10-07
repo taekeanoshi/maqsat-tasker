@@ -1,5 +1,6 @@
 import hmac
 import logging
+import time
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 from aiogram.types import Update
@@ -28,7 +29,7 @@ async def lifespan(app: FastAPI):
     await bot.session.close()
 
 
-app = FastAPI(title="Maqsat Tasker API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Maqsat Tasker API", version="0.4.0", lifespan=lifespan)
 app.state.session_factory, app.state.sender, app.state.settings = SessionLocal, sender, settings
 
 if settings.mini_app_url:
@@ -63,8 +64,11 @@ async def health_db():
 async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: str | None = Header(default=None)):
     _check(settings.webhook_secret, x_telegram_bot_api_secret_token)
     update = Update.model_validate(await request.json(), context={"bot": bot})
+    started = time.perf_counter()
     try:
         await dp.feed_update(bot, update)
+        logging.getLogger("timing").info("update %s handled in %d ms", update.update_id,
+                                         (time.perf_counter() - started) * 1000)
     except Exception as e:
         await alerts.notify_admin(bot, "webhook", e)
         raise
@@ -77,9 +81,12 @@ async def cron_tick(x_cron_secret: str | None = Header(default=None), authorizat
     <CRON_SECRET>`) or any external cron with header `X-Cron-Secret: <CRON_SECRET>`."""
     bearer = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
     _check(settings.cron_secret, x_cron_secret or bearer)
+    started = time.perf_counter()
     try:
-        return await run_once(SessionLocal, sender, settings.bot_username, settings.miniapp_short_name,
-                              default_tz=settings.default_timezone)
+        result = await run_once(SessionLocal, sender, settings.bot_username, settings.miniapp_short_name,
+                                default_tz=settings.default_timezone)
+        result["ms"] = round((time.perf_counter() - started) * 1000)
+        return result
     except Exception as e:
         await alerts.notify_admin(bot, "cron", e)
         raise

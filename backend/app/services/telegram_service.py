@@ -1,6 +1,8 @@
 import asyncio
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Protocol
+from urllib.parse import urlencode
 from aiogram import Bot
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramForbiddenError,
                                 TelegramNetworkError, TelegramRetryAfter)
@@ -19,8 +21,12 @@ class TemporarySendError(Exception):
     """Network / rate limit / server error: retry with backoff."""
 
 
+GCAL_BUTTON = "📅 В Google Calendar"
+
+
 class Sender(Protocol):
-    async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False) -> int | None: ...
+    async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False,
+                   buttons: list[tuple[str, str]] | None = None) -> int | None: ...
 
     async def delete(self, chat_id: int, message_id: int) -> bool: ...
 
@@ -29,10 +35,11 @@ class TelegramSender:
     def __init__(self, bot: Bot):
         self.bot = bot
 
-    async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False) -> int | None:
-        markup = None
-        if link:
-            markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📋 Открыть задачу", url=link)]])
+    async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False,
+                   buttons: list[tuple[str, str]] | None = None) -> int | None:
+        rows = [[InlineKeyboardButton(text="📋 Открыть задачу", url=link)]] if link else []
+        rows += [[InlineKeyboardButton(text=t, url=u)] for t, u in (buttons or [])]
+        markup = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
         try:
             msg = await self.bot.send_message(chat_id, text, reply_markup=markup,
                                               parse_mode="HTML" if html else None)
@@ -57,6 +64,27 @@ class TelegramSender:
             return True
         except (TelegramAPIError, asyncio.TimeoutError):
             return False
+
+
+def _gcal_ts(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def gcal_link(title: str, start: datetime, end: datetime | None = None, details: str = "") -> str:
+    """Google Calendar 'new event' template: opens the app/site with fields filled, the user only taps Save."""
+    end = end or start + timedelta(minutes=30)
+    q = {"action": "TEMPLATE", "text": title[:200], "dates": f"{_gcal_ts(start)}/{_gcal_ts(end)}"}
+    if details:
+        q["details"] = details[:1000]
+    return "https://calendar.google.com/calendar/render?" + urlencode(q)
+
+
+def task_gcal_link(task: Task, link: str | None = None) -> str | None:
+    """Event that ends at the deadline (30-minute slot before it)."""
+    if task.deadline is None:
+        return None
+    details = "Задача из Maqsat Tasker" + (f"\n{link}" if link else "")
+    return gcal_link(f"⏰ {task.title}", task.deadline - timedelta(minutes=30), task.deadline, details)
 
 
 def deep_link(bot_username: str, short_name: str, task_id) -> str:

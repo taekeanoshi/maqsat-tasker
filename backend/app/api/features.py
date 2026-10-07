@@ -5,12 +5,17 @@ from sqlalchemy import select
 from app.api.auth import current_user, get_session
 from app.core.errors import TaskNotFound
 from app.database.models import RecurringTask, User
-from app.schemas.features import AnalyticsOut, MemberStatOut, RecurringOut, SubtaskCreate, SubtaskOut, SubtaskPatch
+from app.schemas.features import ReminderCreate, ReminderOut, RemindersOut, AnalyticsOut, MemberStatOut, RecurringOut, SubtaskCreate, SubtaskOut, SubtaskPatch
 from app.schemas.task import UserOut
 from app.services.access import load_group
 from app.services.analytics_service import group_analytics
 from app.services.permission_service import MANAGER_ROLES
 from app.services.recurring_service import RecurringService
+from app.services.reminder_service import ReminderService
+from app.core.timeutils import utcnow
+from app.api.common import normalize_deadline
+from app.core.config import get_settings
+from datetime import timedelta
 from app.services.subtask_service import SubtaskService
 
 router = APIRouter(tags=["features"])
@@ -77,5 +82,29 @@ async def stop_recurring(group_id: UUID, rule_id: UUID, user: User = Depends(cur
     if rule is None or rule.group_id != g.id:
         raise TaskNotFound("Правило не найдено.")
     await RecurringService.stop(session, rule_id, user)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/reminders", response_model=RemindersOut)
+async def list_reminders(user: User = Depends(current_user), session=Depends(get_session)):
+    active = await ReminderService.list_active(session, user.id)
+    recent = await ReminderService.list_recent(session, user.id, utcnow() - timedelta(days=7))
+    return RemindersOut(active=active, recent=recent, dm_enabled=user.notifications_enabled)
+
+
+@router.post("/reminders", response_model=ReminderOut, status_code=201)
+async def create_reminder(body: ReminderCreate, user: User = Depends(current_user), session=Depends(get_session)):
+    tz = get_settings().default_timezone
+    remind_at = normalize_deadline(body.remind_at, tz) if body.remind_at else None
+    r = await ReminderService.create_direct(session, user.id, body.text, normalize_deadline(body.event_at, tz),
+                                            body.lead, remind_at)
+    await session.commit()
+    return r
+
+
+@router.delete("/reminders/{reminder_id}", status_code=204)
+async def cancel_reminder(reminder_id: UUID, user: User = Depends(current_user), session=Depends(get_session)):
+    await ReminderService.cancel(session, reminder_id, user.id)
     await session.commit()
     return Response(status_code=204)

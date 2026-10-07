@@ -80,3 +80,32 @@ async def test_recurring_list_and_stop(c, session):
     assert (await client.delete(f"/api/v1/groups/{w['g2'].id}/recurring/{r.id}", headers=hdr(3))).status_code == 404
     assert (await client.delete(f"{url}/{r.id}", headers=hdr(1))).status_code == 204
     assert (await client.get(url, headers=hdr(1))).json() == []
+
+
+async def test_reminders_api(c):
+    client, w = c
+    ev = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    r = await client.post("/api/v1/reminders", json={"text": "Врач", "event_at": ev, "lead": "D1"}, headers=hdr(1))
+    assert r.status_code == 201
+    rid = r.json()["id"]
+    lst = (await client.get("/api/v1/reminders", headers=hdr(1))).json()
+    assert [x["id"] for x in lst["active"]] == [rid] and lst["dm_enabled"] is True
+    assert (await client.get("/api/v1/reminders", headers=hdr(2))).json()["active"] == []   # private per user
+    assert (await client.delete(f"/api/v1/reminders/{rid}", headers=hdr(2))).status_code == 404
+    assert (await client.delete(f"/api/v1/reminders/{rid}", headers=hdr(1))).status_code == 204
+    past = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+    r = await client.post("/api/v1/reminders", json={"text": "x", "event_at": past, "lead": "H1"}, headers=hdr(1))
+    assert r.status_code == 400
+
+
+async def test_bot_commands_synced_once(session_factory):
+    from app.bot.commands import sync_if_needed
+
+    class B:
+        calls = 0
+
+        async def set_my_commands(self, *a, **kw):
+            B.calls += 1
+    assert await sync_if_needed(session_factory, B()) is True
+    assert await sync_if_needed(session_factory, B()) is False
+    assert B.calls == 2  # group + private scopes, only once

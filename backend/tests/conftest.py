@@ -1,6 +1,7 @@
 import os
 os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN")
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite://")
+os.environ.setdefault("QUIET_HOURS", "")  # tests run at any time of day; quiet hours have their own tests
 
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -42,12 +43,13 @@ async def world(session):
 
 class FakeSender:
     def __init__(self, fail=None):
-        self.sent, self.fail, self.deleted = [], fail, []  # fail: exception instance to raise for DMs
+        self.sent, self.fail, self.deleted, self.buttons = [], fail, [], []  # fail: exception instance to raise for DMs
 
-    async def send(self, chat_id, text, link=None, html=False):
+    async def send(self, chat_id, text, link=None, html=False, buttons=None):
         if self.fail and chat_id > 0:
             raise self.fail
         self.sent.append((chat_id, text, link))
+        self.buttons.append(buttons)
         return 1000 + len(self.sent)
 
     async def delete(self, chat_id, message_id):

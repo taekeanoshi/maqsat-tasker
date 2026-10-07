@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DeadlineInPast, InvalidInput, NotMember, UserNotRegistered
 from app.core.nlp import parse_deadline_input
 from app.core.timeutils import get_zone, utcnow
-from app.database.models import Group, GroupMember, Task, TaskDraft, User
+from app.database.models import Group, GroupMember, ReminderDraft, Task, TaskDraft, User
 from app.services.group_service import GroupService
 from app.services.permission_service import PermissionService
 from app.services.recurring_service import RecurringService
@@ -58,7 +58,10 @@ class WizardService:
         old_mid = old.message_id if old else None
         if old is not None:
             await session.delete(old)
-            await session.flush()
+        # one wizard at a time: a pending /remind in this chat is dropped
+        await session.execute(delete(ReminderDraft).where(ReminderDraft.chat_id == chat_id,
+                                                          ReminderDraft.user_id == user.id))
+        await session.flush()
         group_id = group.id if group else None
         if group_id is None:
             groups = await GroupService.list_user_groups(session, user.id)

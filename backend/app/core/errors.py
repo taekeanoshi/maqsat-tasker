@@ -48,3 +48,7 @@ class InvalidInitData(AppError):
 
 class ExpiredInitData(AppError):
     user_message = "Данные авторизации устарели. Откройте приложение заново."
+
+
+class NotFound(AppError):
+    user_message = "Не найдено."

@@ -57,3 +57,26 @@ class RecurringOut(BaseModel):
     assignee: UserOut | None
     creator: UserOut | None
     can_stop: bool
+
+
+class ReminderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    text: str
+    event_at: datetime
+    remind_at: datetime
+    lead: str
+    status: str
+
+
+class ReminderCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    event_at: datetime
+    lead: Literal["AT", "H1", "D1", "CUSTOM"] = "AT"
+    remind_at: datetime | None = None
+
+
+class RemindersOut(BaseModel):
+    active: list[ReminderOut]
+    recent: list[ReminderOut]
+    dm_enabled: bool

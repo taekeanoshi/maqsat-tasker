@@ -7,7 +7,7 @@ from app.services import alerts
 from app.services.access import GroupNotFound
 
 log = logging.getLogger(__name__)
-STATUS = {E.TaskNotFound: 404, GroupNotFound: 404, E.Forbidden: 403, E.NotMember: 403,
+STATUS = {E.TaskNotFound: 404, E.NotFound: 404, GroupNotFound: 404, E.Forbidden: 403, E.NotMember: 403,
           E.InvalidInitData: 401, E.ExpiredInitData: 401, E.TaskAlreadyDone: 409, E.TaskCancelled: 409}
 
 

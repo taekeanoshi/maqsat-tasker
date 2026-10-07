@@ -13,7 +13,7 @@ from app.core.errors import AppError
 from app.core.timeutils import fmt_long
 from app.database.models import Group, TaskDraft, User
 from app.services.group_service import GroupService
-from app.services.telegram_service import deep_link, display_name
+from app.services.telegram_service import GCAL_BUTTON, deep_link, display_name, task_gcal_link
 from app.services.wizard_service import INPUT_STEPS, WizardService, next_step
 
 router = Router()
@@ -52,7 +52,7 @@ async def render(session, d: TaskDraft, me: User, page: int = 0, error: str | No
     elif d.step == "DEADLINE":
         lines += ["⏰ <b>Напишите дедлайн</b> сообщением",
                   "Например: <code>18:00</code>, <code>завтра 10:00</code>, <code>пятница 15:00</code>, "
-                  "<code>05.10 18:00</code>, <code>через 2 часа</code>"]
+                  "<code>21 октября 11:50</code>, <code>через 2 часа</code>"]
         rows = [[btn("Завтра 18:00", "tw:dl:tom18"), btn("Послезавтра 18:00", "tw:dl:after18")], back + [CANCEL]]
     elif d.step == "ASSIGNEE":
         people = await WizardService.candidates(session, d, me)
@@ -181,8 +181,11 @@ async def wizard_cb(cb: CallbackQuery, session, user, session_factory):
         group = await session.get(Group, task.group_id)
         assignee = await session.get(User, task.assignee_id)
         s = get_settings()
-        markup = InlineKeyboardMarkup(inline_keyboard=[[btn(
-            "📋 Открыть задачу", url=deep_link(s.bot_username, s.miniapp_short_name, task.id))]])
+        link = deep_link(s.bot_username, s.miniapp_short_name, task.id)
+        rows = [[btn("📋 Открыть задачу", url=link)]]
+        if gl := task_gcal_link(task, link):
+            rows.append([btn(GCAL_BUTTON, url=gl)])
+        markup = InlineKeyboardMarkup(inline_keyboard=rows)
         await cb.message.edit_text(_final_text(task, rule, group, assignee), parse_mode="HTML", reply_markup=markup)
         await session.commit()
         if cb.message.chat.id != group.telegram_chat_id:  # created from a private chat: announce in the group
