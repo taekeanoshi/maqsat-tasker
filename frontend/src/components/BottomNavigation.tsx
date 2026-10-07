@@ -1,45 +1,68 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
+import { haptic } from "../telegram/webapp";
+import { IconBell, IconChart, IconHome, IconPlus, IconRepeat, IconTasks, IconUser, IconUsers } from "./Icons";
+import { m } from "./motion";
 
-const item = ({ isActive }: { isActive: boolean }) =>
-  `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? "text-accent" : "text-hint"}`;
+const TABS = [
+  { to: "/", label: "Главная", Icon: IconHome, end: true },
+  { to: "/tasks", label: "Задачи", Icon: IconTasks, end: true },
+  { to: "/reminders", label: "Напоминания", Icon: IconBell, end: false },
+  { to: "/profile", label: "Профиль", Icon: IconUser, end: false },
+];
 
 export function BottomNavigation() {
+  const { pathname } = useLocation();
+  const active = TABS.find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to)))?.to;
+  const left = TABS.slice(0, 2), right = TABS.slice(2);
+  const tab = ({ to, label, Icon, end }: (typeof TABS)[number]) => (
+    <NavLink key={to} to={to} end={end} onClick={() => haptic.tap()}
+      className={`relative flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10.5px] font-medium ${active === to ? "text-fg" : "text-hint"}`}>
+      {active === to && (
+        <m.span layoutId="tab-pill" className="absolute inset-x-3 top-1 h-[30px] rounded-md bg-hover" aria-hidden />
+      )}
+      <Icon size={21} className="relative" />
+      <span className="relative">{label}</span>
+    </NavLink>
+  );
   return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-20 flex items-end border-t border-line bg-bg md:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      aria-label="Основная навигация"
-    >
-      <NavLink to="/" end className={item}><span className="text-lg" aria-hidden>🏠</span>Главная</NavLink>
-      <NavLink to="/tasks" end className={item}><span className="text-lg" aria-hidden>📋</span>Задачи</NavLink>
-      <NavLink
-        to="/tasks/new"
-        aria-label="Создать задачу"
-        className="mx-2 -mt-4 mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-2xl text-accent-fg shadow-md"
-      >
-        +
+    <nav className="fixed inset-x-0 bottom-0 z-20 flex items-end border-t border-line bg-bg/90 backdrop-blur-md md:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }} aria-label="Основная навигация">
+      {left.map(tab)}
+      <NavLink to="/tasks/new" aria-label="Создать задачу" onClick={() => haptic.tap()} className="mx-1 mb-2 flex flex-col items-center">
+        <m.span whileTap={{ scale: 0.88 }} whileHover={{ scale: 1.05 }}
+          className="flex h-11 w-11 items-center justify-center rounded-xl bg-fg text-bg shadow-pop">
+          <IconPlus size={22} strokeWidth={2.2} />
+        </m.span>
       </NavLink>
-      <NavLink to="/team" className={item}><span className="text-lg" aria-hidden>👥</span>Команда</NavLink>
-      <NavLink to="/profile" className={item}><span className="text-lg" aria-hidden>👤</span>Профиль</NavLink>
+      {right.map(tab)}
     </nav>
   );
 }
 
-const side = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg px-3 py-2 text-[15px] ${isActive ? "bg-surface font-semibold" : "text-hint hover:text-fg"}`;
+const SIDE = [
+  { to: "/", label: "Главная", Icon: IconHome, end: true },
+  { to: "/tasks", label: "Задачи", Icon: IconTasks, end: true },
+  { to: "/my", label: "Мои задачи", Icon: IconUser, end: false },
+  { to: "/reminders", label: "Напоминания", Icon: IconBell, end: false },
+  { to: "/team", label: "Команда", Icon: IconUsers, end: false },
+  { to: "/stats", label: "Статистика", Icon: IconChart, end: false },
+  { to: "/repeats", label: "Повторы", Icon: IconRepeat, end: false },
+];
 
 export function Sidebar() {
   return (
-    <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col gap-1 border-r border-line p-4 md:flex">
-      <div className="mb-4 px-3 text-[17px] font-bold">Maqsat Tasker</div>
-      <NavLink to="/" end className={side}>Главная</NavLink>
-      <NavLink to="/tasks" end className={side}>Задачи</NavLink>
-      <NavLink to="/my" className={side}>Мои задачи</NavLink>
-      <NavLink to="/team" className={side}>Команда</NavLink>
-      <NavLink to="/stats" className={side}>Статистика</NavLink>
-      <NavLink to="/repeats" className={side}>Повторы</NavLink>
-      <NavLink to="/profile" className={side}>Настройки</NavLink>
-      <NavLink to="/tasks/new" className="btn-primary mt-4">Новая задача</NavLink>
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-0.5 border-r border-line bg-surface px-2 py-3 md:flex">
+      <div className="mb-3 flex items-center gap-2 px-2 py-1 text-[14px] font-semibold">
+        <span className="flex h-6 w-6 items-center justify-center rounded bg-fg text-[12px] text-bg">M</span>
+        Maqsat Tasker
+      </div>
+      {SIDE.map(({ to, label, Icon, end }) => (
+        <NavLink key={to} to={to} end={end}
+          className={({ isActive }) => `row text-[14px] ${isActive ? "bg-hover font-medium text-fg" : "text-hint"}`}>
+          <Icon size={18} />{label}
+        </NavLink>
+      ))}
+      <NavLink to="/tasks/new" className="row mt-2 text-[14px] text-hint"><IconPlus size={18} />Новая задача</NavLink>
     </aside>
   );
 }

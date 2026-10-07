@@ -1,60 +1,111 @@
 import { Link } from "react-router-dom";
-import { ErrorState, Loading, Empty } from "../components/States";
-import { useDashboard } from "../hooks/useApi";
+import { IconBell, IconChart, IconChevron, IconRepeat, IconUsers } from "../components/Icons";
+import { Counter, Stagger, StaggerItem, m } from "../components/motion";
+import { Empty, ErrorState, Loading, PageHeader } from "../components/States";
+import { useDashboard, useMe } from "../hooks/useApi";
+import { useReminders } from "../hooks/useFeatures";
 import { useWorkspace } from "../hooks/useWorkspace";
-import { displayName, fmtTime, relativeDay } from "../utils/format";
+import { displayName, fmtTime, isToday, relativeDay } from "../utils/format";
+
+function greeting(): [string, string] {
+  const h = new Date().getHours();
+  if (h < 5) return ["🌙", "Доброй ночи"];
+  if (h < 12) return ["🌅", "Доброе утро"];
+  if (h < 18) return ["☀️", "Добрый день"];
+  return ["🌇", "Добрый вечер"];
+}
 
 export default function Dashboard() {
   const { group } = useWorkspace();
+  const { data: me } = useMe();
   const { data, isLoading, error, refetch } = useDashboard(group?.id);
+  const { data: rem } = useReminders();
   if (isLoading || !group) return <Loading />;
   if (error || !data) return <ErrorState error={error} onRetry={refetch} />;
   const tz = data.group.timezone;
   const s = data.stats;
+  const [icon, hello] = greeting();
+  const todayReminders = (rem?.active ?? []).filter((r) => isToday(r.event_at, tz));
+
+  const stats: [number, string, string][] = [
+    [s.active, "в работе", ""], [s.today, "на сегодня", ""],
+    [s.overdue, "просрочено", s.overdue > 0 ? "text-danger" : ""], [s.done_week, "закрыто за неделю", "text-ok"],
+  ];
 
   return (
     <div>
-      <h1 className="text-[22px] font-bold">Maqsat Tasker</h1>
-      <dl className="mt-4 grid grid-cols-4 divide-x divide-line rounded-xl bg-surface py-3 text-center">
-        {[
-          [s.active, "активных"], [s.today, "сегодня"], [s.overdue, "просрочено"], [s.done_week, "за неделю"],
-        ].map(([n, label]) => (
-          <div key={label as string} className="px-1">
-            <dt className="sr-only">{label}</dt>
-            <dd className={`tnum text-[22px] font-semibold ${label === "просрочено" && Number(n) > 0 ? "text-danger" : ""}`}>{n}</dd>
-            <dd className="text-[12px] text-hint">{label}</dd>
-          </div>
-        ))}
-      </dl>
+      <PageHeader icon={icon} title={`${hello}${me?.first_name ? `, ${me.first_name}` : ""}`} subtitle={data.group.title ?? undefined} />
 
-      <div className="mt-7 flex items-baseline justify-between">
-        <h2 className="text-[17px] font-semibold">Ближайшие задачи</h2>
-        <Link to="/my" className="text-[14px] text-accent">Мои задачи</Link>
+      <Stagger className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {stats.map(([n, label, tone]) => (
+          <StaggerItem key={label} className="card px-3 py-2.5">
+            <Counter value={n} className={`block text-[26px] font-semibold leading-tight ${tone}`} />
+            <span className="text-[12.5px] text-hint">{label}</span>
+          </StaggerItem>
+        ))}
+      </Stagger>
+
+      {todayReminders.length > 0 && (
+        <m.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+          <Link to="/reminders" className="callout mt-4 items-start hover:bg-hover">
+            <span aria-hidden>🔔</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Напоминания на сегодня</span>
+              {todayReminders.slice(0, 3).map((r) => (
+                <span key={r.id} className="block truncate text-hint"><span className="tnum">{fmtTime(r.event_at, tz)}</span> · {r.text}</span>
+              ))}
+            </span>
+          </Link>
+        </m.div>
+      )}
+
+      <div className="mt-8 flex items-baseline justify-between px-2">
+        <h2 className="text-[13px] font-medium text-hint">Ближайшие дедлайны</h2>
+        <Link to="/my" className="text-[13px] text-hint hover:text-fg">Мои задачи →</Link>
       </div>
+      <div className="mt-1 h-px bg-line" />
 
       {data.upcoming.length === 0 ? (
-        <Empty action={<Link to="/tasks/new" className="btn-primary">Создать задачу</Link>}>
-          Впереди нет задач с дедлайном.
-        </Empty>
+        <Empty icon="🏝" action={<Link to="/tasks/new" className="btn-quiet">+ Новая задача</Link>}>Впереди нет задач с дедлайном.</Empty>
       ) : (
-        <ol className="relative mt-3 border-l-2 border-line pl-0">
+        <Stagger as="ol" className="mt-1">
           {data.upcoming.map((t) => (
-            <li key={t.id} className="relative">
-              <Link to={`/tasks/${t.id}`} className="flex items-baseline gap-4 py-3 pl-5">
-                <span className="absolute -left-[5px] top-[22px] h-2 w-2 rounded-full bg-accent" aria-hidden />
-                <span className="w-[76px] shrink-0">
-                  <span className="tnum block text-[28px] font-semibold leading-none tracking-tight">{fmtTime(t.deadline!, tz)}</span>
-                  <span className="mt-1 block text-[12px] text-hint">{relativeDay(t.deadline!, tz)}</span>
+            <StaggerItem as="li" key={t.id}>
+              <Link to={`/tasks/${t.id}`} className="row gap-3 py-2">
+                <span className="w-[64px] shrink-0">
+                  <span className="tnum block text-[20px] font-semibold leading-none tracking-tight">{fmtTime(t.deadline!, tz)}</span>
+                  <span className="mt-1 block text-[11.5px] text-hint">{relativeDay(t.deadline!, tz)}</span>
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[16px] font-medium">{t.title}</span>
-                  <span className="block text-[13px] text-hint">{displayName(t.assignee)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px]">{t.title}</span>
+                  <span className="block truncate text-[12.5px] text-hint">{displayName(t.assignee)}</span>
                 </span>
+                <IconChevron size={16} className="text-faint" />
               </Link>
-            </li>
+            </StaggerItem>
           ))}
-        </ol>
+        </Stagger>
       )}
+
+      <h2 className="mt-8 px-2 text-[13px] font-medium text-hint">Разделы</h2>
+      <div className="mt-1 h-px bg-line" />
+      <Stagger className="mt-3 grid grid-cols-2 gap-2">
+        {([
+          ["/reminders", "Напоминания", IconBell, "tag-yellow"],
+          ["/team", "Команда", IconUsers, "tag-blue"],
+          ["/stats", "Статистика", IconChart, "tag-purple"],
+          ["/repeats", "Повторы", IconRepeat, "tag-green"],
+        ] as const).map(([to, label, Icon, tone]) => (
+          <StaggerItem key={to}>
+            <m.div whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}>
+              <Link to={to} className="card flex items-center gap-2.5 p-3 hover:bg-hover">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-md ${tone}`}><Icon size={18} /></span>
+                <span className="text-[14px] font-medium">{label}</span>
+              </Link>
+            </m.div>
+          </StaggerItem>
+        ))}
+      </Stagger>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Filters, type FilterState } from "../components/Filters";
-import { Empty, ErrorState, Loading } from "../components/States";
+import { Stagger, StaggerItem } from "../components/motion";
+import { Empty, ErrorState, Loading, PageHeader } from "../components/States";
 import { TaskCard } from "../components/TaskCard";
 import { useMe, useMembers, useTasks, type TaskQuery } from "../hooks/useApi";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -35,15 +36,21 @@ export default function Tasks() {
 
   return (
     <div>
-      <h1 className="mb-4 text-[22px] font-bold">{person ? `Задачи: ${displayName(person.user)}` : "Задачи"}</h1>
+      <PageHeader icon="📋" title={person ? displayName(person.user) : "Задачи"}
+        subtitle={<>Свайп вправо — выполнить</>} />
       <Filters value={f} onChange={setF} members={members} />
-      <div className="mt-4 space-y-2">
+      <div className="mt-2">
         {isLoading ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> :
           tasks.length === 0 ? (
-            <Empty action={<Link to="/tasks/new" className="btn-primary">Создать задачу</Link>}>
+            <Empty icon="🔍" action={<Link to="/tasks/new" className="btn-quiet">+ Новая задача</Link>}>
               Под эти условия задач нет.
             </Empty>
-          ) : tasks.map((t) => <TaskCard key={t.id} task={t} tz={tz} />)}
+          ) : (
+            <Stagger key={JSON.stringify(query) + f.due}>
+              {tasks.map((t) => <StaggerItem key={t.id}><TaskCard task={t} tz={tz} /></StaggerItem>)}
+            </Stagger>
+          )}
+        {tasks.length > 0 && <p className="px-2 pt-2 text-[12.5px] text-faint">{tasks.length} {tasks.length === 1 ? "задача" : "задач"}</p>}
       </div>
     </div>
   );

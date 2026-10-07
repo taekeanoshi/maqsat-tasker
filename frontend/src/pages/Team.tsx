@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/States";
 import { Link } from "react-router-dom";
 import { ErrorState, Empty, Loading } from "../components/States";
 import { useMembers } from "../hooks/useApi";
@@ -15,12 +16,9 @@ export default function Team() {
 
   return (
     <div>
-      <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-[22px] font-bold">Команда</h1>
-        <Link to="/stats" className="text-[14px] text-accent">Статистика и нагрузка</Link>
-      </div>
+      <PageHeader icon="👥" title="Команда" right={<Link to="/stats" className="btn-ghost">Нагрузка →</Link>} />
       {members.length === 0 ? <Empty>Участники появятся, когда напишут в группе.</Empty> : (
-        <ul className="divide-y divide-line rounded-xl bg-surface">
+        <ul className="divide-y divide-line card">
           {members.map((m) => (
             <li key={m.user.id}>
               <Link to={`/tasks?assignee=${m.user.id}`} className="flex items-center justify-between gap-3 px-4 py-3">

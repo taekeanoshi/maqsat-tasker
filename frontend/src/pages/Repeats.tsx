@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/States";
 import { ApiError } from "../api/client";
 import { ErrorState, Empty, Loading } from "../components/States";
 import { useRecurring, useStopRecurring } from "../hooks/useFeatures";
@@ -17,14 +18,13 @@ export default function Repeats() {
 
   return (
     <div>
-      <h1 className="mb-1 text-[22px] font-bold">Повторяющиеся задачи</h1>
-      <p className="mb-4 text-[14px] text-hint">Новая задача появляется за сутки до дедлайна.</p>
+      <PageHeader icon="🔁" title="Повторы" subtitle="Новая задача появляется за сутки до дедлайна." />
       {data.length === 0 ? (
         <Empty>Пока нет. Создайте задачу командой /task в группе и на последнем шаге нажмите «Повтор».</Empty>
       ) : (
         <ul className="space-y-2">
           {data.map((r) => (
-            <li key={r.id} className="rounded-xl bg-surface px-4 py-3">
+            <li key={r.id} className="card px-4 py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[16px] font-medium leading-snug">{r.title}</p>

@@ -8,6 +8,7 @@ import CreateTask from "./pages/CreateTask";
 import Dashboard from "./pages/Dashboard";
 import MyTasks from "./pages/MyTasks";
 import Profile from "./pages/Profile";
+import Reminders from "./pages/Reminders";
 import Repeats from "./pages/Repeats";
 import Stats from "./pages/Stats";
 import TaskDetails from "./pages/TaskDetails";
@@ -16,7 +17,7 @@ import Team from "./pages/Team";
 import { backButton, insideTelegram, openBotChat, startParam } from "./telegram/webapp";
 
 const BOT = import.meta.env.VITE_BOT_USERNAME ?? "maksatasker_bot";
-const ROOTS = new Set(["/", "/tasks", "/team", "/profile", "/my"]);
+const ROOTS = new Set(["/", "/tasks", "/team", "/profile", "/my", "/reminders"]);
 
 /** Deep link: t.me/<bot>/app?startapp=task_<uuid> → /tasks/<uuid> (handled once per launch). */
 function useDeepLink() {
@@ -28,6 +29,7 @@ function useDeepLink() {
     const p = startParam();
     if (p?.startsWith("task_")) navigate(`/tasks/${p.slice(5)}`, { replace: true });
     else if (p === "stats") navigate("/stats", { replace: true });
+    else if (p === "reminders") navigate("/reminders", { replace: true });
   }, [navigate]);
 }
 
@@ -41,7 +43,7 @@ function Gate() {
   const { groups, isLoading, error } = useWorkspace();
   useDeepLink();
   useTelegramBackButton();
-  if (isLoading) return <Loading />;
+  if (isLoading) return <div className="mx-auto max-w-[720px] px-4 pt-6"><Loading /></div>;
   if (error) {
     const expired = error instanceof ApiError && error.status === 401;
     return (
@@ -73,6 +75,7 @@ function Gate() {
         <Route path="profile" element={<Profile />} />
         <Route path="stats" element={<Stats />} />
         <Route path="repeats" element={<Repeats />} />
+        <Route path="reminders" element={<Reminders />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

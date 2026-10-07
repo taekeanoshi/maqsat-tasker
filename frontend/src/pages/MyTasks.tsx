@@ -1,4 +1,5 @@
-import { ErrorState, Empty, Loading } from "../components/States";
+import { Stagger, StaggerItem } from "../components/motion";
+import { ErrorState, Empty, Loading, PageHeader } from "../components/States";
 import { TaskCard } from "../components/TaskCard";
 import { useMe, useTasks } from "../hooks/useApi";
 import { useWorkspace } from "../hooks/useWorkspace";
@@ -25,12 +26,13 @@ export default function MyTasks() {
 
   return (
     <div>
-      <h1 className="mb-4 text-[22px] font-bold">Мои задачи</h1>
+      <PageHeader icon="🎯" title="Мои задачи" subtitle={group.title ?? undefined} />
       {data.length === 0 ? <Empty>На вас пока нет задач в этой группе.</Empty> : sections.map(([title, items]) =>
         items.length ? (
-          <section key={title} className="mb-6">
-            <h2 className="mb-2 text-[15px] font-semibold">{title} <span className="text-hint">{items.length}</span></h2>
-            <div className="space-y-2">{items.map((t) => <TaskCard key={t.id} task={t} tz={tz} />)}</div>
+          <section key={title} className="mb-7">
+            <h2 className="section-title">{title} <span className="text-faint">{items.length}</span></h2>
+            <div className="h-px bg-line" />
+            <Stagger>{items.map((t) => <StaggerItem key={t.id}><TaskCard task={t} tz={tz} /></StaggerItem>)}</Stagger>
           </section>
         ) : null)}
     </div>

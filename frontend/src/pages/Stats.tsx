@@ -1,3 +1,5 @@
+import { PageHeader } from "../components/States";
+import { Counter } from "../components/motion";
 import { useState } from "react";
 import { ErrorState, Empty, Loading } from "../components/States";
 import { useAnalytics } from "../hooks/useFeatures";
@@ -15,11 +17,11 @@ export default function Stats() {
 
   return (
     <div>
-      <h1 className="text-[22px] font-bold">Статистика</h1>
-      <div className="mt-3 inline-flex rounded-lg bg-surface p-1" role="tablist" aria-label="Период">
+      <PageHeader icon="📈" title="Статистика" subtitle="Кто перегружен, кто закрывает вовремя" />
+      <div className="inline-flex rounded-md bg-hover p-0.5" role="tablist" aria-label="Период">
         {PERIODS.map((p) => (
           <button key={p} role="tab" aria-selected={days === p} onClick={() => setDays(p)}
-            className={`rounded-md px-3 py-1.5 text-[14px] ${days === p ? "bg-bg font-semibold shadow-sm" : "text-hint"}`}>
+            className={`rounded px-3 py-1 text-[13px] ${days === p ? "bg-bg font-medium shadow-sm" : "text-hint"}`}>
             {p} дней
           </button>
         ))}
@@ -34,9 +36,9 @@ export default function Stats() {
               ["Вовремя", data.summary.on_time_pct == null ? "—" : `${data.summary.on_time_pct}%`],
               ["Средний срок", fmtHours(data.summary.avg_hours)],
             ] as [string, string | number][]).map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-surface px-4 py-3">
+              <div key={label} className="card px-4 py-3">
                 <dt className="text-[13px] text-hint">{label}</dt>
-                <dd className="tnum text-[24px] font-semibold leading-tight">{value}</dd>
+                <dd className="tnum text-[24px] font-semibold leading-tight">{typeof value === "number" ? <Counter value={value} /> : value}</dd>
               </div>
             ))}
           </dl>
@@ -45,7 +47,7 @@ export default function Stats() {
           {data.members.length === 0 ? <Empty>Участники появятся, когда напишут в группе.</Empty> : (
             <ul className="space-y-3">
               {data.members.map((m) => (
-                <li key={m.user.id} className="rounded-xl bg-surface px-4 py-3">
+                <li key={m.user.id} className="card px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="truncate text-[15px] font-medium">{displayName(m.user)}</span>
                     {m.overloaded && <span className="shrink-0 text-[12px] font-semibold text-danger">перегружен</span>}

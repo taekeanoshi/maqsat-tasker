@@ -2,11 +2,35 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../api/client";
 import type { Dashboard, Group, Me, Member, Priority, Task } from "../types/api";
 
-export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me"), staleTime: 60_000 });
-export const useGroups = () => useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/groups") });
+/** Last good response kept in localStorage: the app paints instantly on reopen, then refreshes in background. */
+function persisted<T>(key: string, fetcher: () => Promise<T>) {
+  const storageKey = `mt.cache.${key}`;
+  let initialData: T | undefined;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) initialData = JSON.parse(raw) as T;
+  } catch { /* storage unavailable */ }
+  return {
+    queryFn: async () => {
+      const data = await fetcher();
+      try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch { /* quota / private mode */ }
+      return data;
+    },
+    initialData,
+    initialDataUpdatedAt: 0, // treat as stale: refetch right away
+  };
+}
+
+export const useMe = () =>
+  useQuery({ queryKey: ["me"], ...persisted("me", () => api<Me>("/me")), staleTime: 60_000 });
+export const useGroups = () =>
+  useQuery({ queryKey: ["groups"], ...persisted("groups", () => api<Group[]>("/groups")) });
 
 export const useDashboard = (gid?: string) =>
-  useQuery({ queryKey: ["dashboard", gid], queryFn: () => api<Dashboard>(`/groups/${gid}/dashboard`), enabled: !!gid });
+  useQuery({
+    queryKey: ["dashboard", gid], ...persisted(`dashboard.${gid}`, () => api<Dashboard>(`/groups/${gid}/dashboard`)),
+    enabled: !!gid,
+  });
 
 export const useMembers = (gid?: string) =>
   useQuery({ queryKey: ["members", gid], queryFn: () => api<Member[]>(`/groups/${gid}/members`), enabled: !!gid });

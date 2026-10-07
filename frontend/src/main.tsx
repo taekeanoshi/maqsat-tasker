@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api/client";
 import App from "./App";
+import { MotionProvider } from "./components/motion";
 import "./index.css";
 import { initTelegram } from "./telegram/webapp";
 
@@ -24,7 +25,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <MotionProvider>
+          <App />
+        </MotionProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,

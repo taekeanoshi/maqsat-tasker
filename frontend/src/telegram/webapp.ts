@@ -27,7 +27,12 @@ export const startParam = () => tg?.initDataUnsafe?.start_param;
 const atLeast = (v: string) => Boolean(tg?.isVersionAtLeast?.(v));
 
 function applyScheme() {
-  document.documentElement.dataset.scheme = tg?.colorScheme ?? "light";
+  const scheme = tg?.colorScheme ?? "light";
+  document.documentElement.dataset.scheme = scheme;
+  // match Telegram's header/background with the Notion-like palette
+  const bg = scheme === "dark" ? "#191919" : "#ffffff";
+  const w = tg as unknown as { setHeaderColor?: (c: string) => void; setBackgroundColor?: (c: string) => void };
+  if (atLeast("6.1")) { try { w.setHeaderColor?.(bg); w.setBackgroundColor?.(bg); } catch { /* old clients */ } }
 }
 
 export function initTelegram() {
@@ -61,4 +66,11 @@ export function openBotChat(username: string) {
   const url = `https://t.me/${username}?start=app`;
   if (tg?.openTelegramLink) tg.openTelegramLink(url);
   else window.open(url, "_blank");
+}
+
+/** Opens an external link outside Telegram (Google Calendar app / browser). */
+export function openExternal(url: string) {
+  const w = tg as unknown as { openLink?: (u: string, o?: { try_instant_view?: boolean }) => void } | undefined;
+  if (w?.openLink) w.openLink(url);
+  else window.open(url, "_blank", "noopener");
 }

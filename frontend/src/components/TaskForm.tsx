@@ -58,7 +58,7 @@ export function TaskForm({ members, tz, busy, error, onSubmit }: {
           {PRIORITIES.map((p) => (
             <button
               type="button" key={p} onClick={() => set({ priority: p })} aria-pressed={v.priority === p}
-              className={`rounded-lg py-2 text-[14px] ${v.priority === p ? "bg-accent text-accent-fg" : "bg-surface"}`}
+              className={`rounded-md border py-1.5 text-[13px] ${v.priority === p ? "border-fg font-medium" : "border-line text-hint"}`}
             >
               {PRIORITY_LABEL[p]}
             </button>

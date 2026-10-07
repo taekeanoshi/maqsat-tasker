@@ -14,3 +14,10 @@ export interface RecurringRule {
   id: string; title: string; frequency: "DAILY" | "WEEKLY" | "MONTHLY"; priority: Priority;
   next_deadline_at: string; assignee: User | null; creator: User | null; can_stop: boolean;
 }
+
+export type Lead = "AT" | "H1" | "D1" | "CUSTOM";
+export interface Reminder {
+  id: string; text: string; event_at: string; remind_at: string; lead: Lead;
+  status: "PENDING" | "SENT" | "FAILED" | "CANCELLED";
+}
+export interface Reminders { active: Reminder[]; recent: Reminder[]; dm_enabled: boolean }

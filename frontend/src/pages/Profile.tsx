@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/States";
 import { Link } from "react-router-dom";
 import { ErrorState, Loading } from "../components/States";
 import { useMe } from "../hooks/useApi";
@@ -16,15 +17,12 @@ export default function Profile() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[22px] font-bold">{displayName(me)}</h1>
-        {me.username && <p className="text-hint">@{me.username}</p>}
-      </div>
+      <PageHeader icon="🙂" title={displayName(me)} subtitle={me.username ? `@${me.username}` : undefined} />
 
-      <section className="rounded-xl bg-surface p-4">
+      <section className="callout flex-col gap-0">
         <h2 className="text-[15px] font-semibold">Уведомления</h2>
         {me.notifications_enabled ? (
-          <p className="mt-1 text-[14px] text-hint">Включены. Бот пишет вам о новых задачах, дедлайнах и просрочках.</p>
+          <p className="mt-1 text-[14px] text-hint">Включены. Бот пишет вам о новых задачах, дедлайнах и просрочках. С 22:30 до 07:00 — тишина: автоматические уведомления придут утром, ваши напоминания — точно в срок.</p>
         ) : (
           <>
             <p className="mt-1 text-[14px] text-hint">Выключены. Запустите бота в личных сообщениях, чтобы получать напоминания.</p>
@@ -33,14 +31,16 @@ export default function Profile() {
         )}
       </section>
 
-      <nav className="divide-y divide-line rounded-xl bg-surface" aria-label="Разделы">
-        <Link to="/repeats" className="flex items-center justify-between px-4 py-3 text-[15px]">🔁 Повторяющиеся задачи <span className="text-hint" aria-hidden>›</span></Link>
+      <nav className="divide-y divide-line card" aria-label="Разделы">
+        <Link to="/my" className="flex items-center justify-between px-4 py-3 text-[15px] hover:bg-hover">🎯 Мои задачи <span className="text-hint" aria-hidden>›</span></Link>
+        <Link to="/team" className="flex items-center justify-between px-4 py-3 text-[15px] hover:bg-hover">👥 Команда <span className="text-hint" aria-hidden>›</span></Link>
+        <Link to="/repeats" className="flex items-center justify-between px-4 py-3 text-[15px] hover:bg-hover">🔁 Повторяющиеся задачи <span className="text-hint" aria-hidden>›</span></Link>
         <Link to="/stats" className="flex items-center justify-between px-4 py-3 text-[15px]">📈 Статистика и нагрузка <span className="text-hint" aria-hidden>›</span></Link>
       </nav>
 
       <section>
         <h2 className="mb-2 text-[15px] font-semibold">Рабочие пространства</h2>
-        <ul className="divide-y divide-line rounded-xl bg-surface">
+        <ul className="divide-y divide-line card">
           {groups.map((g) => (
             <li key={g.id}>
               <button onClick={() => setGroupId(g.id)} className="flex w-full items-center justify-between px-4 py-3 text-left">

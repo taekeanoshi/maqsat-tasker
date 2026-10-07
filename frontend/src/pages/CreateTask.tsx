@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/States";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { Loading } from "../components/States";
@@ -15,8 +16,7 @@ export default function CreateTask() {
 
   return (
     <div>
-      <h1 className="mb-1 text-[22px] font-bold">Новая задача</h1>
-      <p className="mb-5 text-[14px] text-hint">{group.title}</p>
+      <PageHeader icon="✏️" title="Новая задача" subtitle={group.title ?? undefined} />
       <TaskForm
         members={members} tz={group.timezone} busy={create.isPending}
         error={create.error instanceof ApiError ? create.error.message : create.error ? "Не удалось создать задачу." : undefined}

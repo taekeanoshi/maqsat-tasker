@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { Analytics, RecurringRule, Subtask } from "../types/features";
+import type { Analytics, Lead, RecurringRule, Reminder, Reminders, Subtask } from "../types/features";
 
 export const useSubtasks = (taskId?: string) =>
   useQuery({ queryKey: ["subtasks", taskId], queryFn: () => api<Subtask[]>(`/tasks/${taskId}/subtasks`), enabled: !!taskId });
@@ -44,4 +44,26 @@ export function useStopRecurring(gid?: string) {
     mutationFn: (id: string) => fetchDelete(`/groups/${gid}/recurring/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recurring", gid] }),
   });
+}
+
+export const useReminders = () =>
+  useQuery({ queryKey: ["reminders"], queryFn: () => api<Reminders>("/reminders") });
+
+export interface NewReminder { text: string; event_at: string; lead: Lead; remind_at?: string }
+export function useReminderMutations() {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ["reminders"] });
+  return {
+    create: useMutation({
+      mutationFn: (body: NewReminder) => api<Reminder>("/reminders", { method: "POST", body: JSON.stringify(body) }),
+      onSuccess: done,
+    }),
+    cancel: useMutation({
+      mutationFn: (id: string) => fetchDelete(`/reminders/${id}`),
+      onMutate: (id: string) => {
+        qc.setQueryData<Reminders>(["reminders"], (old) => old && { ...old, active: old.active.filter((r) => r.id !== id) });
+      },
+      onSettled: done,
+    }),
+  };
 }
