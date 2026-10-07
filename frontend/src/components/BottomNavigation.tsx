@@ -2,6 +2,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { haptic } from "../telegram/webapp";
 import { IconBell, IconChart, IconHome, IconPlus, IconRepeat, IconTasks, IconUser, IconUsers } from "./Icons";
 import { m } from "./motion";
+import { WorkspaceSelector } from "./WorkspaceSelector";
 
 const TABS = [
   { to: "/", label: "Главная", Icon: IconHome, end: true },
@@ -52,10 +53,11 @@ const SIDE = [
 export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-0.5 border-r border-line bg-surface px-2 py-3 md:flex">
-      <div className="mb-3 flex items-center gap-2 px-2 py-1 text-[14px] font-semibold">
-        <span className="flex h-6 w-6 items-center justify-center rounded bg-fg text-[12px] text-bg">M</span>
+      <div className="mb-1 flex items-center gap-2 px-2 py-1 text-[12px] font-medium text-hint">
+        <span className="flex h-5 w-5 items-center justify-center rounded bg-fg text-[11px] text-bg">M</span>
         Maqsat Tasker
       </div>
+      <div className="mb-3"><WorkspaceSelector /></div>
       {SIDE.map(({ to, label, Icon, end }) => (
         <NavLink key={to} to={to} end={end}
           className={({ isActive }) => `row text-[14px] ${isActive ? "bg-hover font-medium text-fg" : "text-hint"}`}>

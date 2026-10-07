@@ -38,7 +38,7 @@ export function Filters({ value, onChange, members }: {
       <label className="row text-hint focus-within:text-fg">
         <IconSearch size={16} />
         <input type="search" placeholder="Поиск по названию" value={value.q} onChange={(e) => set({ q: e.target.value })}
-          className="w-full bg-transparent text-[14px] text-fg outline-none placeholder:text-faint" aria-label="Поиск задач" />
+          id="task-search" className="w-full bg-transparent text-[14px] text-fg outline-none placeholder:text-faint" aria-label="Поиск задач" />
       </label>
       <AnimatePresence initial={false}>
         {open && (

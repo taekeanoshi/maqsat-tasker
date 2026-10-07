@@ -1,6 +1,7 @@
 import { Stagger, StaggerItem } from "../components/motion";
 import { ErrorState, Empty, Loading, PageHeader } from "../components/States";
 import { TaskCard } from "../components/TaskCard";
+import { TaskTable } from "../components/TaskTable";
 import { useMe, useTasks } from "../hooks/useApi";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { isToday } from "../utils/format";
@@ -31,8 +32,9 @@ export default function MyTasks() {
         items.length ? (
           <section key={title} className="mb-7">
             <h2 className="section-title">{title} <span className="text-faint">{items.length}</span></h2>
-            <div className="h-px bg-line" />
-            <Stagger>{items.map((t) => <StaggerItem key={t.id}><TaskCard task={t} tz={tz} /></StaggerItem>)}</Stagger>
+            <div className="h-px bg-line md:hidden" />
+            <Stagger className="md:hidden">{items.map((t) => <StaggerItem key={t.id}><TaskCard task={t} tz={tz} /></StaggerItem>)}</Stagger>
+            <TaskTable tasks={items} tz={tz} />
           </section>
         ) : null)}
     </div>

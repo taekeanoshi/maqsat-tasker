@@ -36,7 +36,7 @@ export default function Dashboard() {
     <div>
       <PageHeader icon={icon} title={`${hello}${me?.first_name ? `, ${me.first_name}` : ""}`} subtitle={data.group.title ?? undefined} />
 
-      <Stagger className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Stagger className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:gap-3">
         {stats.map(([n, label, tone]) => (
           <StaggerItem key={label} className="card px-3 py-2.5">
             <Counter value={n} className={`block text-[26px] font-semibold leading-tight ${tone}`} />
@@ -59,6 +59,8 @@ export default function Dashboard() {
         </m.div>
       )}
 
+      <div className="lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10">
+      <section>
       <div className="mt-8 flex items-baseline justify-between px-2">
         <h2 className="text-[13px] font-medium text-hint">Ближайшие дедлайны</h2>
         <Link to="/my" className="text-[13px] text-hint hover:text-fg">Мои задачи →</Link>
@@ -87,9 +89,11 @@ export default function Dashboard() {
         </Stagger>
       )}
 
+      </section>
+      <aside>
       <h2 className="mt-8 px-2 text-[13px] font-medium text-hint">Разделы</h2>
       <div className="mt-1 h-px bg-line" />
-      <Stagger className="mt-3 grid grid-cols-2 gap-2">
+      <Stagger className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
         {([
           ["/reminders", "Напоминания", IconBell, "tag-yellow"],
           ["/team", "Команда", IconUsers, "tag-blue"],
@@ -106,6 +110,11 @@ export default function Dashboard() {
           </StaggerItem>
         ))}
       </Stagger>
+      <p className="mt-6 hidden px-2 text-[12px] text-faint lg:block">
+        Горячие клавиши: <kbd className="tag tag-gray">N</kbd> новая задача · <kbd className="tag tag-gray">/</kbd> поиск · <kbd className="tag tag-gray">Esc</kbd> назад
+      </p>
+      </aside>
+      </div>
     </div>
   );
 }

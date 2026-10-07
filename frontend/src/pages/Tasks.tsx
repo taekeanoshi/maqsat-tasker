@@ -4,6 +4,7 @@ import { Filters, type FilterState } from "../components/Filters";
 import { Stagger, StaggerItem } from "../components/motion";
 import { Empty, ErrorState, Loading, PageHeader } from "../components/States";
 import { TaskCard } from "../components/TaskCard";
+import { TaskTable } from "../components/TaskTable";
 import { useMe, useMembers, useTasks, type TaskQuery } from "../hooks/useApi";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { ACTIVE, displayName, isToday, withinDays } from "../utils/format";
@@ -37,7 +38,7 @@ export default function Tasks() {
   return (
     <div>
       <PageHeader icon="📋" title={person ? displayName(person.user) : "Задачи"}
-        subtitle={<>Свайп вправо — выполнить</>} />
+        subtitle={<><span className="md:hidden">Свайп вправо — выполнить</span><span className="hidden md:inline">Клавиша N — новая задача, / — поиск</span></>} />
       <Filters value={f} onChange={setF} members={members} />
       <div className="mt-2">
         {isLoading ? <Loading /> : error ? <ErrorState error={error} onRetry={refetch} /> :
@@ -46,9 +47,12 @@ export default function Tasks() {
               Под эти условия задач нет.
             </Empty>
           ) : (
-            <Stagger key={JSON.stringify(query) + f.due}>
-              {tasks.map((t) => <StaggerItem key={t.id}><TaskCard task={t} tz={tz} /></StaggerItem>)}
-            </Stagger>
+            <>
+              <Stagger key={JSON.stringify(query) + f.due} className="md:hidden">
+                {tasks.map((t) => <StaggerItem key={t.id}><TaskCard task={t} tz={tz} /></StaggerItem>)}
+              </Stagger>
+              <TaskTable key={`t${JSON.stringify(query)}${f.due}`} tasks={tasks} tz={tz} />
+            </>
           )}
         {tasks.length > 0 && <p className="px-2 pt-2 text-[12.5px] text-faint">{tasks.length} {tasks.length === 1 ? "задача" : "задач"}</p>}
       </div>
