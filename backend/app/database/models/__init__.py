@@ -3,7 +3,9 @@ from .user import User
 from .group import Group, GroupMember
 from .task import Task
 from .notification import Notification, TaskHistory
-from .features import DigestLog, RecurringTask, Reminder, ReminderDraft, ScheduledDeletion, Subtask, TaskDraft
+from .features import (DayPlan, DigestLog, FocusSession, PersonalItem, PersonalList, RecurringTask, Reminder,
+                       ReminderDraft, ScheduledDeletion, Subtask, TaskDraft)
 
 __all__ = ["Base", "User", "Group", "GroupMember", "Task", "Notification", "TaskHistory", "TaskDraft",
-           "RecurringTask", "Subtask", "DigestLog", "ScheduledDeletion", "Reminder", "ReminderDraft"]
+           "RecurringTask", "Subtask", "DigestLog", "ScheduledDeletion", "Reminder", "ReminderDraft",
+           "PersonalList", "PersonalItem", "DayPlan", "FocusSession"]

@@ -1,6 +1,6 @@
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
-from app.bot.handlers import app as app_h, extras, reminders, start, tasks, wizard
+from app.bot.handlers import app as app_h, assistant, extras, reminders, start, tasks, wizard
 from app.bot.middlewares.context import CallbackContextMiddleware, ContextMiddleware
 from app.core.config import get_settings
 
@@ -16,5 +16,7 @@ def build_dispatcher(session_factory) -> Dispatcher:
     dp.callback_query.outer_middleware(CallbackContextMiddleware(session_factory))
     # wizard goes before tasks: its /task handler replaces the old one (the one-line form is delegated back)
     # reminders before wizard: its text handler only fires while the author's /remind waits for input
-    dp.include_routers(start.router, app_h.router, reminders.router, wizard.router, extras.router, tasks.router)
+    # assistant goes last: its plain-text handler takes private messages nobody else wanted
+    dp.include_routers(start.router, app_h.router, reminders.router, wizard.router, extras.router, tasks.router,
+                       assistant.router)
     return dp

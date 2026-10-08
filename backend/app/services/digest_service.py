@@ -5,7 +5,8 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from app.core.timeutils import fmt_short, get_zone
-from app.database.models import DigestLog, Group, GroupMember, Reminder, ScheduledDeletion, Task, User
+from app.database.models import (DigestLog, Group, GroupMember, PersonalItem, Reminder, ScheduledDeletion, Task,
+                                 User)
 from app.services.telegram_service import PermanentSendError, Sender, TemporarySendError, display_name
 
 log = logging.getLogger(__name__)
@@ -67,12 +68,16 @@ def build_group_morning(group: Group, today_tasks: list[Task], overdue: list[Tas
 
 
 def build_personal_morning(user: User, today_tasks: list[Task], overdue: list[Task], groups: dict, tz: str,
-                           today: date, reminders: list[Reminder] | None = None) -> str:
+                           today: date, reminders: list[Reminder] | None = None,
+                           personal: list[PersonalItem] | None = None) -> str:
     parts = [f"🌅 <b>Доброе утро, {_e(user.first_name or display_name(user))}!</b>"]
     if today_tasks:
         parts += [f"Ваши задачи на {_date_ru(today)}:", *_lines(today_tasks, {}, tz, with_who=False, groups=groups)]
     else:
         parts.append(f"Ваш день, {_date_ru(today)}")
+    if personal:
+        parts += ["", "📥 <b>Личные дела</b>",
+                  *[f"• {fmt_short(i.due_at, tz).split(' • ')[-1]} {_e(i.title)}" for i in personal[:LIST_LIMIT]]]
     if reminders:
         parts += ["", "🔔 <b>Напоминания на сегодня</b>",
                   *[f"• {fmt_short(r.event_at, tz).split(' • ')[-1]} {_e(r.text)}" for r in reminders[:LIST_LIMIT]]]
@@ -209,18 +214,23 @@ async def _send_personal(session_factory, sender: Sender, now: datetime, tz: str
         reminders = list((await s.execute(select(Reminder).where(
             Reminder.user_id.in_(uids), Reminder.status.in_(("PENDING", "SENT")), Reminder.event_at >= start,
             Reminder.event_at < end).order_by(Reminder.event_at))).scalars()) if morning else []
+        personal = list((await s.execute(select(PersonalItem).where(
+            PersonalItem.user_id.in_(uids), PersonalItem.done.is_(False), PersonalItem.due_at.is_not(None),
+            PersonalItem.due_at < end).order_by(PersonalItem.due_at))).scalars()) if morning else []
     week_ago = now - timedelta(days=7)
     for u in users:
         mine = [t for t in tasks if t.assignee_id == u.id]
         if morning:
             today_tasks = sorted([t for t in mine if t.status in ("TODO", "IN_PROGRESS") and t.deadline
                                   and start <= t.deadline < end], key=lambda t: t.deadline)
-            my_rem = [r for r in reminders if r.user_id == u.id]
-            if (today_tasks or my_rem) and await claim(session_factory, u.telegram_id, "DAILY", local.date()):
+            my_rem = [r for r in reminders if r.user_id == u.id and r.lead != "PLAN"]
+            my_items = [i for i in personal if i.user_id == u.id]
+            if (today_tasks or my_rem or my_items) and await claim(session_factory, u.telegram_id, "DAILY",
+                                                                   local.date()):
                 overdue = [t for t in mine if t.status == "OVERDUE"]
                 sent += await _send(session_factory, sender, u.telegram_id, "DAILY", local.date(),
-                                    build_personal_morning(u, today_tasks, overdue, groups, tz, local.date(), my_rem),
-                                    None)
+                                    build_personal_morning(u, today_tasks, overdue, groups, tz, local.date(), my_rem,
+                                                           my_items), None)
         if weekly:
             done = sum(1 for t in mine if t.status == "DONE" and t.completed_at and t.completed_at >= week_ago)
             active = sum(1 for t in mine if t.status in ("TODO", "IN_PROGRESS"))

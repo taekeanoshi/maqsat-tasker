@@ -13,15 +13,16 @@ from app.core.errors import AppError
 from app.core.timeutils import fmt_long, fmt_short, get_zone, utcnow
 from app.database.models import Group, GroupMember, ReminderDraft, ScheduledDeletion, Task
 from app.services.digest_service import _lines, _local_day_bounds, _users_map
-from app.services.reminder_service import INPUT_STEPS, LEAD_LABEL, ReminderService, available_leads
+from app.services.reminder_service import INPUT_STEPS, LEAD_LABEL, ReminderService, available_leads, repeat_label
 from app.services.telegram_service import GCAL_BUTTON, gcal_link
 
 router = Router()
 e = html.escape
 GROUP_MSG_TTL = timedelta(minutes=1)     # confirmations in groups disappear
 LIST_TTL = timedelta(minutes=3)
-EXAMPLES = ("Например: <code>21 октября 11:50</code>, <code>завтра 10:00</code>, <code>пятница 15:00</code>, "
-            "<code>05.11 9:00</code>, <code>через 2 часа</code>")
+EXAMPLES = ("Например: <code>21 октября 11:50</code>, <code>завтра в 10</code>, <code>пятница 15:00</code>, "
+            "<code>через 2 часа</code>\nПовтор: <code>каждый понедельник в 10:00</code>, <code>по будням в 9</code>, "
+            "<code>1-го числа</code>, <code>каждый год 5 мая</code>")
 
 
 def btn(text: str, data: str | None = None, url: str | None = None) -> InlineKeyboardButton:
@@ -39,6 +40,8 @@ def render(d: ReminderDraft, tz: str, error: str | None = None):
     lines = ["🔔 <b>Новое напоминание</b>"]
     if d.event_at:
         lines.append(f"🗓 {e(fmt_long(d.event_at, tz))}")
+        if d.repeat and d.repeat != "NONE":
+            lines.append(f"🔁 {e(repeat_label(d.repeat, d.event_at, tz, d.anchor_day))}")
     if d.text:
         lines.append(f"✍️ {e(d.text)}")
     lines.append("")
@@ -50,8 +53,12 @@ def render(d: ReminderDraft, tz: str, error: str | None = None):
     elif d.step == "LEAD":
         lines.append("📨 <b>Когда прислать напоминание?</b> Оно придёт вам в личку.")
         leads = available_leads(d.event_at, utcnow())
+        if d.repeat and d.repeat != "NONE":
+            leads = list(LEAD_LABEL)  # every occurrence: the first one that fits is chosen automatically
         rows = [[btn(LEAD_LABEL[k], f"rm:ld:{k}") for k in leads]] if leads else []
-        rows += [[btn("✏️ Своё время", "rm:ld:CUSTOM")], [CANCEL]]
+        if not d.repeat or d.repeat == "NONE":
+            rows.append([btn("✏️ Своё время", "rm:ld:CUSTOM")])
+        rows.append([CANCEL])
     else:  # CUSTOM
         lines += ["📨 <b>Напишите, когда прислать напоминание</b>", EXAMPLES]
         rows = [[btn("↩️ Назад", "rm:bk"), CANCEL]]
@@ -77,6 +84,12 @@ async def show(bot, d: ReminderDraft, tz: str, error: str | None = None) -> None
 def _schedule_delete(session, chat_id: int, message_id: int | None, ttl: timedelta) -> None:
     if message_id and chat_id < 0:  # only in groups; private chats keep the confirmation
         session.add(ScheduledDeletion(chat_id=chat_id, message_id=message_id, delete_at=utcnow() + ttl, attempts=0))
+
+
+async def start_wizard(bot, session, chat_id: int, user, text: str | None) -> None:
+    """Used by the private assistant when a reminder phrase has no time: asks 'when?'."""
+    d, _ = await ReminderService.start(session, chat_id, user, text)
+    await show(bot, d, await _tz(session, chat_id))
 
 
 @router.message(Command("remind"))
@@ -127,9 +140,12 @@ async def _finish(bot, session, d: ReminderDraft, user, lead: str, remind_at, tz
     chat_id, mid = d.chat_id, d.message_id
     r = await ReminderService.create(session, d, lead, remind_at)
     s = get_settings()
-    lines = ["✅ <b>Напоминание создано</b>", "", e(r.text), f"🗓 {e(fmt_long(r.event_at, tz))}",
-             f"📨 Пришлю в личку: {e(fmt_long(r.remind_at, tz))}"]
-    rows = [[btn(GCAL_BUTTON, url=gcal_link(r.text, r.event_at, details="Напоминание из Maqsat Tasker"))]]
+    lines = ["✅ <b>Напоминание создано</b>", "", e(r.text), f"🗓 {e(fmt_long(r.event_at, tz))}"]
+    if r.repeat != "NONE":
+        lines.append(f"🔁 {e(repeat_label(r.repeat, r.event_at, tz, r.anchor_day))}")
+    lines.append(f"📨 Пришлю в личку: {e(fmt_long(r.remind_at, tz))}")
+    rows = [[btn(GCAL_BUTTON, url=gcal_link(r.text, r.event_at, details="Напоминание из Maqsat Tasker",
+                                            repeat=r.repeat))]]
     if not user.notifications_enabled:
         lines += ["", "⚠️ Чтобы я смог написать вам в личку, откройте бота и нажмите «Старт»."]
         rows.append([btn("🤖 Открыть бота", url=f"https://t.me/{s.bot_username}?start=remind")])
@@ -190,7 +206,8 @@ async def _list_view(session, user, tz: str):
     lines = ["🔔 <b>Ваши напоминания</b>", ""]
     rows = []
     for i, r in enumerate(items[:20], 1):
-        lines.append(f"{i}. {e(r.text[:80])}\n    🗓 {e(fmt_short(r.event_at, tz))} · 📨 {e(fmt_short(r.remind_at, tz))}")
+        lines.append(f"{i}. {e(r.text[:80])}\n    🗓 {e(fmt_short(r.event_at, tz))} · 📨 {e(fmt_short(r.remind_at, tz))}"
+                     + (f"\n    🔁 {e(repeat_label(r.repeat, r.event_at, tz, r.anchor_day))}" if r.repeat != "NONE" else ""))
         rows.append(btn(f"✖️ {i}", f"rm:c:{r.id}"))
     if len(items) > 20:
         lines.append(f"…и ещё {len(items) - 20}")
@@ -236,17 +253,28 @@ async def build_today(session, user, group: Group | None, now=None) -> str:
     overdue = [t for t in mine if t.status == "OVERDUE"]
     groups = {g.id: g.title or "Группа" for g in (await session.execute(
         select(Group).where(Group.id.in_(gids)))).scalars()} if gids else {}
-    rems = await ReminderService.for_day(session, user.id, start, end)
+    rems = [r for r in await ReminderService.for_day(session, user.id, start, end) if r.lead != "PLAN"]
+    from app.services.focus_service import FocusService, fmt_duration
+    from app.services.personal_service import PersonalService
+    personal = await PersonalService.due_between(session, [user.id], start, end)
+    focus = await FocusService.seconds_between(session, user.id, start, end, now=now)
     parts = [f"📅 <b>Ваш день, {_date_ru(day)}</b>"]
     if today:
         parts += ["", "📋 <b>Задачи</b>", *_lines(today, {}, tz, with_who=False, groups=groups)]
+    if personal:
+        parts += ["", "📥 <b>Личные дела</b>",
+                  *[f"• {fmt_short(i.due_at, tz).split(' • ')[-1]} {e(i.title)}"
+                    + (" <i>(просрочено)</i>" if i.due_at < now else "") for i in personal[:15]]]
     if rems:
         parts += ["", "🔔 <b>Напоминания на сегодня</b>",
                   *[f"• {fmt_short(r.event_at, tz).split(' • ')[-1]} {e(r.text)}" for r in rems]]
     if overdue:
         parts += ["", "🔴 <b>Просрочено</b>", *_lines(overdue, {}, tz, with_who=False, groups=groups)]
-    if not (today or rems or overdue):
+    if focus:
+        parts += ["", f"🎯 В фокусе сегодня: {fmt_duration(focus)}"]
+    if not (today or rems or overdue or personal):
         parts += ["", "На сегодня ничего нет — свободный день ✨"]
+    parts += ["", "Собрать расписание: /plan"]
     return "\n".join(parts)
 
 

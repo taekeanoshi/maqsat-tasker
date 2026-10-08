@@ -129,7 +129,14 @@ async def task_cmd(message: Message, session, user, group, session_factory):
     await try_delete(message)
 
 
-@router.message(F.text, ~F.text.startswith("/"))
+async def _has_task_input(message: Message, session=None, user=None) -> bool:
+    if session is None or user is None or not message.text or message.text.startswith("/"):
+        return False
+    d = await WizardService.get_active(session, message.chat.id, user.id)
+    return d is not None and d.step in INPUT_STEPS
+
+
+@router.message(F.text, _has_task_input)
 @handle_errors
 async def wizard_text(message: Message, session, user):
     """Variant A: while the author's wizard waits for input, the author's next message is the answer."""

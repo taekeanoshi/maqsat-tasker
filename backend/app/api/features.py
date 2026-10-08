@@ -11,8 +11,8 @@ from app.services.access import load_group
 from app.services.analytics_service import group_analytics
 from app.services.permission_service import MANAGER_ROLES
 from app.services.recurring_service import RecurringService
-from app.services.reminder_service import ReminderService
-from app.core.timeutils import utcnow
+from app.services.reminder_service import ReminderService, repeat_label
+from app.core.timeutils import get_zone, utcnow
 from app.api.common import normalize_deadline
 from app.core.config import get_settings
 from datetime import timedelta
@@ -86,11 +86,19 @@ async def stop_recurring(group_id: UUID, rule_id: UUID, user: User = Depends(cur
     return Response(status_code=204)
 
 
+def _reminder_out(r) -> ReminderOut:
+    tz = r.tz or get_settings().default_timezone
+    return ReminderOut(id=r.id, text=r.text, event_at=r.event_at, remind_at=r.remind_at, lead=r.lead,
+                       status=r.status, repeat=r.repeat or "NONE",
+                       repeat_label=repeat_label(r.repeat or "NONE", r.event_at, tz, r.anchor_day))
+
+
 @router.get("/reminders", response_model=RemindersOut)
 async def list_reminders(user: User = Depends(current_user), session=Depends(get_session)):
-    active = await ReminderService.list_active(session, user.id)
+    active = [r for r in await ReminderService.list_active(session, user.id) if r.lead != "PLAN"]
     recent = await ReminderService.list_recent(session, user.id, utcnow() - timedelta(days=7))
-    return RemindersOut(active=active, recent=recent, dm_enabled=user.notifications_enabled)
+    return RemindersOut(active=[_reminder_out(r) for r in active], recent=[_reminder_out(r) for r in recent],
+                        dm_enabled=user.notifications_enabled)
 
 
 @router.post("/reminders", response_model=ReminderOut, status_code=201)
@@ -98,9 +106,12 @@ async def create_reminder(body: ReminderCreate, user: User = Depends(current_use
     tz = get_settings().default_timezone
     remind_at = normalize_deadline(body.remind_at, tz) if body.remind_at else None
     r = await ReminderService.create_direct(session, user.id, body.text, normalize_deadline(body.event_at, tz),
-                                            body.lead, remind_at)
+                                            body.lead, remind_at, repeat=body.repeat,
+                                            anchor_day=normalize_deadline(body.event_at, tz).astimezone(
+                                                get_zone(tz)).day if body.repeat in ("MONTHLY", "YEARLY") else None,
+                                            tz=tz)
     await session.commit()
-    return r
+    return _reminder_out(r)
 
 
 @router.delete("/reminders/{reminder_id}", status_code=204)

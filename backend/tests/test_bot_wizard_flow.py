@@ -59,8 +59,9 @@ def cb(uid, data, message_id, update_id):
 
 def make_dp(session_factory):
     """aiogram routers are module singletons; detach them so every test gets a fresh dispatcher."""
-    from app.bot.handlers import app as app_h, extras, reminders, start, tasks, wizard
-    for r in (start.router, app_h.router, reminders.router, wizard.router, extras.router, tasks.router):
+    from app.bot.handlers import app as app_h, assistant, extras, reminders, start, tasks, wizard
+    for r in (start.router, app_h.router, reminders.router, wizard.router, extras.router, tasks.router,
+              assistant.router):
         r._parent_router = None
     return build_dispatcher(session_factory)
 

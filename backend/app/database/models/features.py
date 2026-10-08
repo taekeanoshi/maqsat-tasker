@@ -82,8 +82,12 @@ class Reminder(Base, IdMixin):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     event_at: Mapped[datetime] = mapped_column(UTCDateTime())
     remind_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
-    lead: Mapped[str] = mapped_column(String, default="AT")  # AT | H1 | D1 | CUSTOM
+    lead: Mapped[str] = mapped_column(String, default="AT")  # AT | H1 | D1 | CUSTOM | PLAN
     status: Mapped[str] = mapped_column(String, default="PENDING")  # PENDING | SENT | FAILED | CANCELLED
+    repeat: Mapped[str] = mapped_column(String, default="NONE")  # NONE | DAILY | WEEKDAYS | WEEKLY | MONTHLY | YEARLY
+    anchor_day: Mapped[int | None] = mapped_column(SmallInteger)  # day of month for MONTHLY / YEARLY
+    tz: Mapped[str | None] = mapped_column(String)
+    occurrences: Mapped[int] = mapped_column(Integer, default=0)
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
@@ -96,8 +100,60 @@ class ReminderDraft(Base, IdMixin):
     chat_id: Mapped[int] = mapped_column(BigInteger)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     step: Mapped[str] = mapped_column(String, default="WHEN")  # WHEN | TEXT | LEAD | CUSTOM
+    repeat: Mapped[str] = mapped_column(String, default="NONE")
+    anchor_day: Mapped[int | None] = mapped_column(SmallInteger)
     event_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     text: Mapped[str | None] = mapped_column(Text)
     message_id: Mapped[int | None] = mapped_column(BigInteger)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class PersonalList(Base, IdMixin):
+    """Personal to-do lists. Every user has one INBOX ("Входящие") plus any number of named lists."""
+    __tablename__ = "personal_lists"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, default="LIST")  # INBOX | LIST
+    emoji: Mapped[str | None] = mapped_column(String)
+    chat_id: Mapped[int | None] = mapped_column(BigInteger)      # last rendered checklist message
+    message_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class PersonalItem(Base, IdMixin):
+    __tablename__ = "personal_items"
+    list_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("personal_lists.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    due_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class DayPlan(Base, IdMixin):
+    __tablename__ = "day_plans"
+    __table_args__ = (UniqueConstraint("user_id", "for_date", name="uq_day_plan_user_date"),)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    for_date: Mapped[date] = mapped_column(Date)
+    blocks: Mapped[str] = mapped_column(Text)  # JSON list of blocks
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class FocusSession(Base, IdMixin):
+    """One focus round. RUNNING -> BREAK -> WAITING (asks 'one more?') -> DONE."""
+    __tablename__ = "focus_sessions"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    label: Mapped[str | None] = mapped_column(Text)
+    minutes: Mapped[int] = mapped_column(SmallInteger)
+    break_minutes: Mapped[int] = mapped_column(SmallInteger, default=5)
+    round: Mapped[int] = mapped_column(SmallInteger, default=1)
+    status: Mapped[str] = mapped_column(String, default="RUNNING")
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    focused_seconds: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

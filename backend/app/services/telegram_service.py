@@ -38,7 +38,9 @@ class TelegramSender:
     async def send(self, chat_id: int, text: str, link: str | None = None, html: bool = False,
                    buttons: list[tuple[str, str]] | None = None) -> int | None:
         rows = [[InlineKeyboardButton(text="📋 Открыть задачу", url=link)]] if link else []
-        rows += [[InlineKeyboardButton(text=t, url=u)] for t, u in (buttons or [])]
+        # (text, "https://...") -> link button, (text, "prefix:...") -> callback button
+        rows += [[InlineKeyboardButton(text=t, url=v) if v.startswith("http") else
+                  InlineKeyboardButton(text=t, callback_data=v)] for t, v in (buttons or [])]
         markup = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
         try:
             msg = await self.bot.send_message(chat_id, text, reply_markup=markup,
@@ -70,12 +72,19 @@ def _gcal_ts(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def gcal_link(title: str, start: datetime, end: datetime | None = None, details: str = "") -> str:
+RRULE = {"DAILY": "FREQ=DAILY", "WEEKDAYS": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "WEEKLY": "FREQ=WEEKLY",
+         "MONTHLY": "FREQ=MONTHLY", "YEARLY": "FREQ=YEARLY"}
+
+
+def gcal_link(title: str, start: datetime, end: datetime | None = None, details: str = "",
+              repeat: str = "NONE") -> str:
     """Google Calendar 'new event' template: opens the app/site with fields filled, the user only taps Save."""
     end = end or start + timedelta(minutes=30)
     q = {"action": "TEMPLATE", "text": title[:200], "dates": f"{_gcal_ts(start)}/{_gcal_ts(end)}"}
     if details:
         q["details"] = details[:1000]
+    if repeat in RRULE:
+        q["recur"] = f"RRULE:{RRULE[repeat]}"
     return "https://calendar.google.com/calendar/render?" + urlencode(q)
 
 

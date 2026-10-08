@@ -5,8 +5,8 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DeadlineInPast, InvalidInput, NotFound
-from app.core.nlp import parse_deadline_input
-from app.core.timeutils import fmt_long, utcnow
+from app.core.nlp import find_repeat, next_occurrence, parse_deadline_input
+from app.core.timeutils import fmt_long, get_zone, utcnow
 from app.database.models import Group, Reminder, ReminderDraft, TaskDraft, User
 from app.services.telegram_service import (GCAL_BUTTON, PermanentSendError, Sender, TemporarySendError,
                                            gcal_link)
@@ -24,13 +24,40 @@ def available_leads(event_at: datetime, now: datetime) -> list[str]:
     return [k for k, d in LEADS.items() if event_at - d > now]
 
 
+WD_ACC = ["каждый понедельник", "каждый вторник", "каждую среду", "каждый четверг", "каждую пятницу",
+          "каждую субботу", "каждое воскресенье"]
+MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
+              "ноября", "декабря"]
+
+
+def repeat_label(repeat: str, event_at: datetime | None = None, tz: str = "Asia/Almaty",
+                 anchor_day: int | None = None) -> str:
+    """'каждый понедельник в 10:00', 'по будням в 09:00', 'каждое 1 число в 10:00'..."""
+    if repeat == "NONE" or event_at is None:
+        return ""
+    loc = event_at.astimezone(get_zone(tz))
+    at = f"в {loc:%H:%M}"
+    return {
+        "DAILY": f"каждый день {at}",
+        "WEEKDAYS": f"по будням {at}",
+        "WEEKLY": f"{WD_ACC[loc.weekday()]} {at}",
+        "MONTHLY": f"каждое {anchor_day or loc.day} число {at}",
+        "YEARLY": f"каждый год {anchor_day or loc.day} {MONTHS_GEN[loc.month - 1]} {at}",
+    }.get(repeat, "")
+
+
 def reminder_text(r: Reminder, tz: str) -> str:
     head = "🔔 <b>Напоминание</b>"
     if r.lead == "H1":
         head = "🔔 <b>Напоминание</b> · через 1 час"
     elif r.lead == "D1":
         head = "🔔 <b>Напоминание</b> · завтра"
-    return f"{head}\n\n{html.escape(r.text)}\n\n🗓 {fmt_long(r.event_at, tz)}"
+    elif r.lead == "PLAN":
+        head = "🗓 <b>По плану дня</b> · пора начинать"
+    out = f"{head}\n\n{html.escape(r.text)}\n\n🗓 {fmt_long(r.event_at, tz)}"
+    if r.repeat != "NONE":
+        out += f"\n🔁 {repeat_label(r.repeat, r.event_at, tz, r.anchor_day)}"
+    return out
 
 
 class ReminderService:
@@ -75,7 +102,14 @@ class ReminderService:
     @staticmethod
     def set_when(d: ReminderDraft, text: str, tz: str, now: datetime | None = None) -> None:
         now = now or utcnow()
+        rep = find_repeat(text, tz, now)  # "каждый понедельник в 10:00" also works here
+        if rep:
+            d.event_at, d.repeat, d.anchor_day = rep.at, rep.rule, rep.anchor_day
+            d.step = "LEAD" if d.text else "TEXT"
+            d.expires_at = now + TTL
+            return
         at = parse_deadline_input(text, tz, now)
+        d.repeat, d.anchor_day = "NONE", None
         if at <= now:
             raise DeadlineInPast("Это время уже прошло. Напишите время в будущем.")
         d.event_at = at
@@ -102,15 +136,28 @@ class ReminderService:
     @staticmethod
     async def create_direct(session: AsyncSession, user_id, text: str, event_at: datetime, lead: str,
                             remind_at: datetime | None = None, origin_chat_id: int | None = None,
-                            now: datetime | None = None) -> Reminder:
+                            now: datetime | None = None, repeat: str = "NONE", anchor_day: int | None = None,
+                            tz: str | None = None) -> Reminder:
         now = now or utcnow()
+        if repeat not in ("NONE", "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY", "YEARLY"):
+            raise InvalidInput("Неизвестный повтор.")
+        if repeat != "NONE" and lead == "CUSTOM":
+            raise InvalidInput("Для повторяющихся напоминаний выберите: в это время, за 1 час или за 1 день.")
         text = (text or "").strip()
         if not text:
             raise InvalidInput("Напишите текст напоминания.")
         if lead in LEADS:
             remind_at = event_at - LEADS[lead]
+        elif lead == "PLAN":
+            remind_at = event_at
         elif lead != "CUSTOM" or remind_at is None:
             raise InvalidInput("Неизвестный вариант.")
+        if repeat == "WEEKDAYS" and event_at.astimezone(get_zone(tz or "Asia/Almaty")).weekday() >= 5:
+            nxt = next_occurrence("WEEKDAYS", event_at, tz or "Asia/Almaty")  # first one must be a weekday too
+            remind_at, event_at = remind_at + (nxt - event_at), nxt
+        while repeat != "NONE" and remind_at <= now:  # e.g. "за 1 день" for tomorrow's first occurrence
+            nxt = next_occurrence(repeat, event_at, tz or "Asia/Almaty", anchor_day)
+            remind_at, event_at = remind_at + (nxt - event_at), nxt
         if remind_at <= now:
             raise DeadlineInPast("Это время уже прошло — выберите другой вариант.")
         active = len((await session.execute(select(Reminder.id).where(
@@ -118,7 +165,8 @@ class ReminderService:
         if active >= MAX_ACTIVE:
             raise InvalidInput(f"Слишком много активных напоминаний (больше {MAX_ACTIVE}). Удалите лишние: /reminders")
         r = Reminder(user_id=user_id, origin_chat_id=origin_chat_id, text=text[:1000], event_at=event_at,
-                     remind_at=remind_at, lead=lead, status="PENDING", retry_count=0)
+                     remind_at=remind_at, lead=lead, status="PENDING", retry_count=0, repeat=repeat,
+                     anchor_day=anchor_day, tz=tz, occurrences=0)
         session.add(r)
         await session.flush()
         return r
@@ -128,7 +176,10 @@ class ReminderService:
                      now: datetime | None = None) -> Reminder:
         if d.event_at is None or not d.text:
             raise InvalidInput("Мастер устарел. Начните заново: /remind")
-        r = await cls.create_direct(session, d.user_id, d.text, d.event_at, lead, remind_at, d.chat_id, now)
+        from app.core.config import get_settings
+        tz = await cls.tz_for_chat(session, d.chat_id, get_settings().default_timezone)
+        r = await cls.create_direct(session, d.user_id, d.text, d.event_at, lead, remind_at, d.chat_id, now,
+                                    repeat=d.repeat or "NONE", anchor_day=d.anchor_day, tz=tz)
         await session.delete(d)
         await session.flush()
         return r
@@ -183,11 +234,20 @@ async def _deliver_next(session, sender: Sender, now: datetime, default_tz: str)
     if r is None:
         return False
     user = await session.get(User, r.user_id)
-    tz = await ReminderService.tz_for_chat(session, r.origin_chat_id, default_tz)
+    tz = r.tz or await ReminderService.tz_for_chat(session, r.origin_chat_id, default_tz)
     try:
         await sender.send(user.telegram_id, reminder_text(r, tz), html=True,
-                          buttons=[(GCAL_BUTTON, gcal_link(r.text, r.event_at, details="Напоминание из Maqsat Tasker"))])
-        r.status, r.sent_at, r.last_error = "SENT", now, None
+                          buttons=[(GCAL_BUTTON, gcal_link(r.text, r.event_at, details="Напоминание из Maqsat Tasker",
+                                                           repeat=r.repeat))])
+        r.sent_at, r.last_error, r.retry_count = now, None, 0
+        if r.repeat != "NONE":  # schedule the next occurrence in the same row; the series stays PENDING
+            nxt = next_occurrence(r.repeat, r.event_at, tz, r.anchor_day)
+            while nxt - (r.event_at - r.remind_at) <= now:
+                nxt = next_occurrence(r.repeat, nxt, tz, r.anchor_day)
+            r.remind_at, r.event_at = nxt - (r.event_at - r.remind_at), nxt
+            r.occurrences += 1
+        else:
+            r.status = "SENT"
     except PermanentSendError as e:  # the user never opened a private chat with the bot / blocked it
         r.status, r.last_error = "FAILED", str(e)[:500]
         log.info("reminder %s not delivered: %s", r.id, e)

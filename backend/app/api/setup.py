@@ -1,7 +1,7 @@
 import logging
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
-from app.api import auth, dashboard, features, groups, tasks, users
+from app.api import auth, dashboard, features, groups, personal, tasks, users
 from app.core import errors as E
 from app.services import alerts
 from app.services.access import GroupNotFound
@@ -13,7 +13,7 @@ STATUS = {E.TaskNotFound: 404, E.NotFound: 404, GroupNotFound: 404, E.Forbidden:
 
 def install_api(app: FastAPI) -> None:
     api = APIRouter(prefix="/api/v1")
-    for r in (users.router, groups.router, tasks.router, dashboard.router, features.router):
+    for r in (users.router, groups.router, tasks.router, dashboard.router, features.router, personal.router):
         api.include_router(r)
     app.include_router(api)
 

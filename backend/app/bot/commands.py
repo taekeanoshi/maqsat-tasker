@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
 
 log = logging.getLogger(__name__)
-VERSION = 3  # bump after changing the lists below
+VERSION = 4  # bump after changing the lists below
 
 GROUP = [("task", "Создать задачу (по шагам)"), ("remind", "Напоминание себе"), ("today", "Что на сегодня"),
          ("tasks", "Задачи команды"), ("mytasks", "Мои задачи"), ("done", "Отметить выполненной"),
@@ -12,10 +12,11 @@ GROUP = [("task", "Создать задачу (по шагам)"), ("remind", "
          ("taskinfo", "Подробности задачи"), ("sub", "Чек-лист задачи"), ("reminders", "Мои напоминания"),
          ("repeats", "Повторяющиеся задачи"), ("stats", "Статистика и нагрузка"), ("digest", "Сводки группы"),
          ("timezone", "Часовой пояс группы"), ("app", "Открыть приложение"), ("help", "Справка")]
-PRIVATE = [("start", "Подключить уведомления"), ("today", "Мой день"), ("remind", "Новое напоминание"),
-           ("reminders", "Мои напоминания"), ("task", "Создать задачу"), ("mytasks", "Мои задачи"),
-           ("digest", "Личные сводки"), ("id", "Мой Telegram ID"), ("app", "Открыть приложение"),
-           ("help", "Справка")]
+PRIVATE = [("today", "Мой день"), ("plan", "План дня"), ("remind", "Новое напоминание"),
+           ("reminders", "Мои напоминания"), ("add", "Добавить во «Входящие»"), ("inbox", "Входящие"),
+           ("list", "Список (покупки, сборы…)"), ("lists", "Все списки"), ("focus", "Фокус-таймер"),
+           ("task", "Создать задачу"), ("mytasks", "Мои задачи"), ("digest", "Личные сводки"),
+           ("app", "Открыть приложение"), ("start", "Подключить уведомления"), ("help", "Справка")]
 
 
 async def apply(bot) -> None:
