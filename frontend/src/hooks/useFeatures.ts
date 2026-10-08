@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { Analytics, Lead, RecurringRule, Reminder, Reminders, Subtask } from "../types/features";
+import type { Analytics, Lead, RecurringRule, Reminder, Reminders, Repeat, Subtask } from "../types/features";
 
 export const useSubtasks = (taskId?: string) =>
   useQuery({ queryKey: ["subtasks", taskId], queryFn: () => api<Subtask[]>(`/tasks/${taskId}/subtasks`), enabled: !!taskId });
@@ -49,7 +49,7 @@ export function useStopRecurring(gid?: string) {
 export const useReminders = () =>
   useQuery({ queryKey: ["reminders"], queryFn: () => api<Reminders>("/reminders") });
 
-export interface NewReminder { text: string; event_at: string; lead: Lead; remind_at?: string }
+export interface NewReminder { text: string; event_at: string; lead: Lead; remind_at?: string; repeat?: Repeat }
 export function useReminderMutations() {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ["reminders"] });

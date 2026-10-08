@@ -5,7 +5,7 @@ import { AnimatePresence, m } from "../components/motion";
 import { Empty, ErrorState, Loading, PageHeader } from "../components/States";
 import { useReminderMutations, useReminders } from "../hooks/useFeatures";
 import { haptic, openBotChat, openExternal } from "../telegram/webapp";
-import type { Lead, Reminder } from "../types/features";
+import type { Lead, Reminder, Repeat } from "../types/features";
 import { gcalLink } from "../utils/calendar";
 import { dayKey, fmtTime, relativeDay } from "../utils/format";
 
@@ -13,6 +13,8 @@ const TZ = import.meta.env.VITE_DEFAULT_TZ ?? "Asia/Almaty"; // the backend read
 const BOT = import.meta.env.VITE_BOT_USERNAME ?? "maksatasker_bot";
 const LEADS: [Lead, string, number][] = [["AT", "В это время", 0], ["H1", "За 1 час", 3_600_000], ["D1", "За 1 день", 86_400_000], ["CUSTOM", "Своё время", 0]];
 const LEAD_LABEL: Record<Lead, string> = { AT: "в это время", H1: "за 1 час", D1: "за 1 день", CUSTOM: "своё время" };
+const REPEATS: [Repeat, string][] = [["NONE", "Один раз"], ["DAILY", "Каждый день"], ["WEEKDAYS", "По будням"],
+  ["WEEKLY", "Каждую неделю"], ["MONTHLY", "Каждый месяц"], ["YEARLY", "Каждый год"]];
 
 /** 'YYYY-MM-DD' + 'HH:MM' in TZ -> epoch ms (TZ has no DST: fixed offset taken from Intl). */
 function toEpoch(date: string, time: string): number {
@@ -34,27 +36,30 @@ export default function Reminders() {
   const [cDate, setCDate] = useState(tomorrow);
   const [cTime, setCTime] = useState("09:00");
   const [open, setOpen] = useState(false);
+  const [repeat, setRepeat] = useState<Repeat>("NONE");
 
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorState error={error} onRetry={refetch} />;
 
   const eventMs = date && time ? toEpoch(date, time) : NaN;
-  const leadOk = (l: Lead, ms: number) => l === "CUSTOM" || eventMs - ms > Date.now();
-  const valid = text.trim() && !Number.isNaN(eventMs) && eventMs > Date.now() &&
+  // a repeating reminder rolls to the next occurrence, so every lead is possible; "own time" is one-off only
+  const leadOk = (l: Lead, ms: number) => (l === "CUSTOM" ? repeat === "NONE" : repeat !== "NONE" || eventMs - ms > Date.now());
+  const valid = text.trim() && !Number.isNaN(eventMs) && (eventMs > Date.now() || repeat !== "NONE") &&
     (lead !== "CUSTOM" || toEpoch(cDate, cTime) > Date.now());
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!valid) return;
     mut.create.mutate(
-      { text: text.trim(), event_at: `${date}T${time}:00`, lead, remind_at: lead === "CUSTOM" ? `${cDate}T${cTime}:00` : undefined },
+      { text: text.trim(), event_at: `${date}T${time}:00`, lead, repeat,
+        remind_at: lead === "CUSTOM" ? `${cDate}T${cTime}:00` : undefined },
       { onSuccess: () => { haptic.success(); setText(""); setOpen(false); }, onError: () => haptic.error() },
     );
   };
 
   return (
     <div>
-      <PageHeader icon="🔔" title="Напоминания" subtitle="Приходят вам в личку от бота — даже в тихие часы."
+      <PageHeader icon="🔔" title="Напоминания" subtitle={<>Приходят вам в личку — даже в тихие часы. Или просто напишите боту: «напомни завтра в 10 позвонить маме».</>}
         right={!open && <m.button whileTap={{ scale: 0.95 }} className="btn-primary" onClick={() => setOpen(true)}>+ Новое</m.button>} />
 
       {!data.dm_enabled && (
@@ -77,6 +82,19 @@ export default function Reminders() {
               <div className="grid grid-cols-2 gap-2">
                 <input type="date" className="field tnum" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Дата" />
                 <input type="time" className="field tnum" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Время" />
+              </div>
+              <div>
+                <p className="mb-1.5 text-[12.5px] text-hint">Повтор</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {REPEATS.map(([key, label]) => (
+                    <button type="button" key={key} aria-pressed={repeat === key}
+                      onClick={() => { haptic.tap(); setRepeat(key); if (key !== "NONE" && lead === "CUSTOM") setLead("AT"); }}
+                      className={`relative rounded-md border px-2.5 py-1 text-[13px] ${repeat === key ? "border-transparent font-medium" : "border-line"}`}>
+                      {repeat === key && <m.span layoutId="repeat-pill" className="absolute inset-0 rounded-md tag-purple" />}
+                      <span className="relative">{key !== "NONE" && "🔁 "}{label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
                 <p className="mb-1.5 text-[12.5px] text-hint">Когда прислать</p>
@@ -156,12 +174,12 @@ function Row({ r, onCancel }: { r: Reminder; onCancel: () => void }) {
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] leading-snug">{r.text}</span>
           <span className="tnum mt-0.5 block text-[12.5px] text-hint">
-            {relativeDay(r.event_at, TZ)}, {fmtTime(r.event_at, TZ)} · пришлю {LEAD_LABEL[r.lead]}
+            {r.repeat && r.repeat !== "NONE" ? <>🔁 {r.repeat_label}</> : <>{relativeDay(r.event_at, TZ)}, {fmtTime(r.event_at, TZ)}</>} · пришлю {LEAD_LABEL[r.lead]}
             {r.lead === "CUSTOM" && ` (${relativeDay(r.remind_at, TZ)}, ${fmtTime(r.remind_at, TZ)})`}
           </span>
         </span>
         <button aria-label="В Google Calendar" title="В Google Calendar" className="rounded p-1.5 text-hint hover:bg-hover hover:text-fg"
-          onClick={() => openExternal(gcalLink(r.text, new Date(r.event_at), undefined, "Напоминание из Maqsat Tasker"))}>
+          onClick={() => openExternal(gcalLink(r.text, new Date(r.event_at), undefined, "Напоминание из Maqsat Tasker", r.repeat))}>
           <IconCalendar size={17} />
         </button>
         <button aria-label="Удалить напоминание" className="rounded p-1.5 text-hint hover:bg-hover hover:text-danger" onClick={onCancel}>

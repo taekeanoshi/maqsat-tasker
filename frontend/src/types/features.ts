@@ -18,6 +18,16 @@ export interface RecurringRule {
 export type Lead = "AT" | "H1" | "D1" | "CUSTOM";
 export interface Reminder {
   id: string; text: string; event_at: string; remind_at: string; lead: Lead;
-  status: "PENDING" | "SENT" | "FAILED" | "CANCELLED";
+  status: "PENDING" | "SENT" | "FAILED" | "CANCELLED"; repeat: Repeat; repeat_label: string;
 }
 export interface Reminders { active: Reminder[]; recent: Reminder[]; dm_enabled: boolean }
+
+export type Repeat = "NONE" | "DAILY" | "WEEKDAYS" | "WEEKLY" | "MONTHLY" | "YEARLY";
+export interface PersonalItem { id: string; list_id: string; title: string; done: boolean; due_at: string | null }
+export interface PersonalList { id: string; title: string; kind: "INBOX" | "LIST"; emoji: string | null; items: PersonalItem[] }
+export interface PlanBlock { start: string; end: string; title: string; kind: "task" | "item" | "extra" | "reminder"; due: string | null; late: boolean }
+export interface DayPlan { blocks: PlanBlock[]; skipped: string[]; note: string | null; accepted: boolean }
+export interface Focus {
+  active: boolean; status: "RUNNING" | "BREAK" | "WAITING" | null; minutes: number | null; ends_at: string | null;
+  label: string | null; round: number | null; today_seconds: number;
+}

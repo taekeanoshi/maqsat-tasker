@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { IconBell, IconChart, IconChevron, IconRepeat, IconUsers } from "../components/Icons";
+import { IconBell, IconChart, IconChevron, IconInbox, IconRepeat, IconUsers } from "../components/Icons";
 import { Counter, Stagger, StaggerItem, m } from "../components/motion";
 import { Empty, ErrorState, Loading, PageHeader } from "../components/States";
 import { useDashboard, useMe } from "../hooks/useApi";
@@ -95,6 +95,7 @@ export default function Dashboard() {
       <div className="mt-1 h-px bg-line" />
       <Stagger className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
         {([
+          ["/personal", "Личное", IconInbox, "tag-orange"],
           ["/reminders", "Напоминания", IconBell, "tag-yellow"],
           ["/team", "Команда", IconUsers, "tag-blue"],
           ["/stats", "Статистика", IconChart, "tag-purple"],

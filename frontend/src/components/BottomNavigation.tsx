@@ -1,13 +1,13 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { haptic } from "../telegram/webapp";
-import { IconBell, IconChart, IconHome, IconPlus, IconRepeat, IconTasks, IconUser, IconUsers } from "./Icons";
+import { IconBell, IconChart, IconHome, IconInbox, IconPlus, IconRepeat, IconTasks, IconUser, IconUsers } from "./Icons";
 import { m } from "./motion";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 
 const TABS = [
   { to: "/", label: "Главная", Icon: IconHome, end: true },
   { to: "/tasks", label: "Задачи", Icon: IconTasks, end: true },
-  { to: "/reminders", label: "Напоминания", Icon: IconBell, end: false },
+  { to: "/personal", label: "Личное", Icon: IconInbox, end: false },
   { to: "/profile", label: "Профиль", Icon: IconUser, end: false },
 ];
 
@@ -44,6 +44,7 @@ const SIDE = [
   { to: "/", label: "Главная", Icon: IconHome, end: true },
   { to: "/tasks", label: "Задачи", Icon: IconTasks, end: true },
   { to: "/my", label: "Мои задачи", Icon: IconUser, end: false },
+  { to: "/personal", label: "Личное", Icon: IconInbox, end: false },
   { to: "/reminders", label: "Напоминания", Icon: IconBell, end: false },
   { to: "/team", label: "Команда", Icon: IconUsers, end: false },
   { to: "/stats", label: "Статистика", Icon: IconChart, end: false },

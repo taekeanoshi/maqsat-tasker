@@ -4,7 +4,7 @@ import { BottomNavigation, Sidebar } from "./BottomNavigation";
 import { AnimatePresence, Page } from "./motion";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 
-const WIDE = new Set(["/", "/tasks", "/my", "/team", "/stats"]);
+const WIDE = new Set(["/", "/tasks", "/my", "/team", "/stats", "/personal"]);
 
 /** Keeps the leaving page on screen while its exit animation runs. */
 function Frozen() {

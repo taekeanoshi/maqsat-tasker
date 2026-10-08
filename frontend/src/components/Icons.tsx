@@ -25,3 +25,4 @@ export const IconSearch = (p: P) => <svg {...base(p)}><circle cx="11" cy="11" r=
 export const IconFilter = (p: P) => <svg {...base(p)}><path d="M3 5h18M6 12h12M10 19h4" /></svg>;
 export const IconTrash = (p: P) => <svg {...base(p)}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>;
 export const IconExternal = (p: P) => <svg {...base(p)}><path d="M15 3h6v6M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" /></svg>;
+export const IconInbox = (p: P) => <svg {...base(p)}><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>;
