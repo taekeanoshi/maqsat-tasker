@@ -8,6 +8,7 @@ import CreateTask from "./pages/CreateTask";
 import Dashboard from "./pages/Dashboard";
 import MyTasks from "./pages/MyTasks";
 import Profile from "./pages/Profile";
+import Health from "./pages/Health";
 import Personal from "./pages/Personal";
 import Reminders from "./pages/Reminders";
 import Repeats from "./pages/Repeats";
@@ -79,6 +80,7 @@ function Gate() {
         <Route path="repeats" element={<Repeats />} />
         <Route path="reminders" element={<Reminders />} />
         <Route path="personal" element={<Personal />} />
+        <Route path="personal/health" element={<Health />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -194,3 +194,11 @@ class Meal(Base, IdMixin):
     source: Mapped[str] = mapped_column(String, default="MANUAL")  # PHOTO | MANUAL
     for_date: Mapped[date] = mapped_column(Date)
     eaten_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class AiUsage(Base):
+    """Photos analysed per user per day (limit for the free AI quota)."""
+    __tablename__ = "ai_usage"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    for_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    n: Mapped[int] = mapped_column(Integer, default=0)

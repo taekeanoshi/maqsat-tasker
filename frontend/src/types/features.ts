@@ -31,3 +31,11 @@ export interface Focus {
   active: boolean; status: "RUNNING" | "BREAK" | "WAITING" | null; minutes: number | null; ends_at: string | null;
   label: string | null; round: number | null; today_seconds: number;
 }
+
+export interface Meal { id: string; title: string; kcal: number; protein: number | null; fat: number | null; carbs: number | null; source: "PHOTO" | "MANUAL"; eaten_at: string }
+export interface DayValue { date: string; value: number }
+export interface Health {
+  water_goal_ml: number; glass_ml: number; glasses_goal: number; glasses_done: number; water_ml: number;
+  kcal_goal: number | null; kcal_today: number; protein_today: number; fat_today: number; carbs_today: number;
+  meals: Meal[]; water_week: DayValue[]; kcal_week: DayValue[]; ai_enabled: boolean;
+}

@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     db_null_pool: bool = False  # set true on serverless hosts / Supabase transaction pooler
     admin_chat_id: str = ""  # Telegram id that receives failure alerts (get it with /id)
     db_size_alert_mb: int = 350  # Supabase Free = 500 MB; alert at ~70%
+    gemini_api_key: str = ""  # free Google AI Studio key: calories from a meal photo
+    gemini_model: str = "gemini-3.1-flash-lite"
+    food_ai_daily_limit: int = 10  # photos per user per day (keeps the free quota for everybody)
     quiet_hours: str = "22:30-07:00"  # automatic notifications are held in this window (local time); "" = off
 
     @field_validator("bot_token")

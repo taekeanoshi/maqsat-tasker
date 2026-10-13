@@ -20,5 +20,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for t in ("meals", "water_logs", "health_settings", "bot_messages"):
+    for t in ("ai_usage", "meals", "water_logs", "health_settings", "bot_messages"):
         op.execute(f"DROP TABLE IF EXISTS public.{t} CASCADE")

@@ -34,6 +34,11 @@ export default function Personal() {
         <FocusCard />
         <PlanCard />
       </div>
+      <Link to="/personal/health" className="callout mt-3 items-center hover:bg-hover">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md tag-blue" aria-hidden>💧</span>
+        <span className="flex-1 font-medium">Здоровье</span>
+        <span className="text-[12.5px] text-hint">вода и еда →</span>
+      </Link>
       <Link to="/reminders" className="callout mt-3 items-center hover:bg-hover">
         <span className="flex h-7 w-7 items-center justify-center rounded-md tag-yellow"><IconBell size={16} /></span>
         <span className="flex-1 font-medium">Напоминания</span>

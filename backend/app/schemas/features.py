@@ -147,3 +147,65 @@ class FocusOut(BaseModel):
 class FocusStart(BaseModel):
     minutes: int = Field(default=25, ge=5, le=180)
     label: str | None = Field(default=None, max_length=200)
+
+
+class MealOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    title: str
+    kcal: int
+    protein: int | None
+    fat: int | None
+    carbs: int | None
+    source: str
+    eaten_at: datetime
+
+
+class DayValue(BaseModel):
+    date: str
+    value: int
+
+
+class HealthOut(BaseModel):
+    water_goal_ml: int
+    glass_ml: int
+    glasses_goal: int
+    glasses_done: int
+    water_ml: int
+    kcal_goal: int | None
+    kcal_today: int
+    protein_today: int
+    fat_today: int
+    carbs_today: int
+    meals: list[MealOut]
+    water_week: list[DayValue]
+    kcal_week: list[DayValue]
+    ai_enabled: bool
+
+
+class HealthSettingsPatch(BaseModel):
+    water_goal_ml: int | None = None
+    kcal_goal: int | None = Field(default=None, ge=0, le=6000)  # 0 = no goal
+
+
+class WaterDelta(BaseModel):
+    delta: Literal[1, -1]
+
+
+class MealCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    kcal: int = Field(ge=1, le=5000)
+    protein: int | None = Field(default=None, ge=0, le=999)
+    fat: int | None = Field(default=None, ge=0, le=999)
+    carbs: int | None = Field(default=None, ge=0, le=999)
+
+
+class MealPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    kcal: int | None = Field(default=None, ge=1, le=5000)
+
+
+class MealPhoto(BaseModel):
+    image_b64: str = Field(min_length=100, max_length=5_000_000)
+    mime: Literal["image/jpeg", "image/png", "image/webp"] = "image/jpeg"
+    hint: str = Field(default="", max_length=200)
