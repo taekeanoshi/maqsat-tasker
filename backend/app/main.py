@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.database.session import SessionLocal
 from app.scheduler.deadline_scheduler import run_once
 from app.services import alerts
+from app.services.clear_service import JournalMiddleware
 from app.services.monitoring_service import db_ping
 from app.services.telegram_service import TelegramSender
 
@@ -20,6 +21,7 @@ logging.basicConfig(level=logging.INFO)
 settings = get_settings()  # exits with a clear configuration error if BOT_TOKEN is missing
 bot = build_bot()
 dp = build_dispatcher(SessionLocal)
+bot.session.middleware(JournalMiddleware(SessionLocal))  # journal of group messages for /clear
 sender = TelegramSender(bot)
 
 

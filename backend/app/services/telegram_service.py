@@ -30,6 +30,8 @@ class Sender(Protocol):
 
     async def delete(self, chat_id: int, message_id: int) -> bool: ...
 
+    async def delete_many(self, chat_id: int, message_ids: list[int]) -> bool: ...
+
 
 class TelegramSender:
     def __init__(self, bot: Bot):
@@ -63,6 +65,20 @@ class TelegramSender:
             await self.bot.delete_message(chat_id, message_id)
             return True
         except (TelegramBadRequest, TelegramForbiddenError):
+            return True
+        except (TelegramAPIError, asyncio.TimeoutError):
+            return False
+
+
+    async def delete_many(self, chat_id: int, message_ids: list[int]) -> bool:
+        """Batch delete (<=100). Messages Telegram cannot delete are skipped by Telegram itself."""
+        try:
+            await self.bot.delete_messages(chat_id, message_ids)
+            return True
+        except TelegramBadRequest:
+            for mid in message_ids:  # one bad id fails the batch: fall back to one by one
+                if not await self.delete(chat_id, mid):
+                    return False
             return True
         except (TelegramAPIError, asyncio.TimeoutError):
             return False

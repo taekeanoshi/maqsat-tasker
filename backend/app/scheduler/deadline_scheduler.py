@@ -96,6 +96,8 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
         spawned = await RecurringService.spawn_due(s, now)  # creates tasks + their notifications
         await WizardService.purge_expired(s, now)
         await ReminderService.purge_expired_drafts(s, now)
+        from app.services.clear_service import purge_old
+        await purge_old(s, now)
         await s.commit()
     reminders = await deliver_due_reminders(session_factory, sender, now, default_tz)
     from app.services.focus_service import advance_focus

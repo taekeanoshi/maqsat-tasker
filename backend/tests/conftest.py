@@ -55,3 +55,7 @@ class FakeSender:
     async def delete(self, chat_id, message_id):
         self.deleted.append((chat_id, message_id))
         return True
+
+    async def delete_many(self, chat_id, message_ids):
+        self.deleted.extend((chat_id, m) for m in message_ids)
+        return True

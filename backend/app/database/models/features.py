@@ -157,3 +157,40 @@ class FocusSession(Base, IdMixin):
     ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     focused_seconds: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class BotMessage(Base):
+    """Journal of messages the bot sent into group chats: Telegram gives no history, /clear needs the ids."""
+    __tablename__ = "bot_messages"
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now(), index=True)
+
+
+class HealthSettings(Base):
+    __tablename__ = "health_settings"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    water_goal_ml: Mapped[int] = mapped_column(Integer, default=2000)
+    glass_ml: Mapped[int] = mapped_column(Integer, default=250)
+    kcal_goal: Mapped[int | None] = mapped_column(Integer)
+
+
+class WaterLog(Base, IdMixin):
+    __tablename__ = "water_logs"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    ml: Mapped[int] = mapped_column(Integer)
+    for_date: Mapped[date] = mapped_column(Date)
+    logged_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class Meal(Base, IdMixin):
+    __tablename__ = "meals"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(Text)
+    kcal: Mapped[int] = mapped_column(Integer)
+    protein: Mapped[int | None] = mapped_column(Integer)
+    fat: Mapped[int | None] = mapped_column(Integer)
+    carbs: Mapped[int | None] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String, default="MANUAL")  # PHOTO | MANUAL
+    for_date: Mapped[date] = mapped_column(Date)
+    eaten_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
