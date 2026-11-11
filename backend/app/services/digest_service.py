@@ -174,7 +174,11 @@ async def send_due_digests(session_factory, sender: Sender, now: datetime, defau
                                                 .order_by(Task.deadline))).scalars())
                 users = await _users_map(s, [t.assignee_id for t in today_tasks + overdue])
                 from app.services.report_service import morning_plans
-                plans = await morning_plans(s, g.id, local.date())
+                try:
+                    plans = await morning_plans(s, g.id, local.date())
+                except Exception:
+                    await s.rollback()
+                    plans = []
             delete_at = datetime.combine(local.date(), time(MORNING_UNTIL, 0), get_zone(g.timezone)).astimezone(timezone.utc)
             sent += await _send(session_factory, sender, g.telegram_chat_id, "DAILY", local.date(),
                                 build_group_morning(g, today_tasks, overdue, users, local.date(), plans), delete_at)

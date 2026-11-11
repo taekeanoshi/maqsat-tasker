@@ -98,15 +98,24 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
         await ReminderService.purge_expired_drafts(s, now)
         from app.services.clear_service import purge_old
         await purge_old(s, now)
-        from app.services.report_service import purge_sessions
-        await purge_sessions(s, now)
         await s.commit()
+    from app.services.report_service import purge_sessions
+    try:  # reports must never break the whole tick (e.g. before their migration is applied)
+        async with session_factory() as s:
+            await purge_sessions(s, now)
+            await s.commit()
+    except Exception as e:
+        log.warning("report sessions purge skipped: %s", type(e).__name__)
     reminders = await deliver_due_reminders(session_factory, sender, now, default_tz)
     from app.services.focus_service import advance_focus
     focus = await advance_focus(session_factory, sender, now, default_tz)
     digests = await send_due_digests(session_factory, sender, now, default_tz)
     from app.services.report_service import send_report_reminders, send_weekly_reports
-    rep = await send_report_reminders(session_factory, sender, now) + await send_weekly_reports(session_factory, sender, now)
+    try:
+        rep = await send_report_reminders(session_factory, sender, now) + await send_weekly_reports(session_factory, sender, now)
+    except Exception as e:
+        rep = 0
+        log.warning("reports tick skipped: %s", type(e).__name__)
     deleted = await run_deletions(session_factory, sender, now)
     processed = await deliver_pending(session_factory, sender, bot_username, short_name, now, default_tz)
     await daily_size_check(session_factory, getattr(sender, "bot", None), now)
