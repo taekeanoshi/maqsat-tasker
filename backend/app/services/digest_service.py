@@ -55,7 +55,8 @@ def _lines(tasks: list[Task], users: dict, tz: str, with_who: bool = True, group
     return out
 
 
-def build_group_morning(group: Group, today_tasks: list[Task], overdue: list[Task], users: dict, today: date) -> str:
+def build_group_morning(group: Group, today_tasks: list[Task], overdue: list[Task], users: dict, today: date,
+                        plans: list | None = None) -> str:
     parts = [f"🌅 <b>Доброе утро, {_e(group.title or 'команда')}!</b>", f"Сводка на {_date_ru(today)}"]
     if today_tasks:
         parts += ["", "📅 <b>Задачи на сегодня</b>", *_lines(today_tasks, users, group.timezone)]
@@ -63,6 +64,9 @@ def build_group_morning(group: Group, today_tasks: list[Task], overdue: list[Tas
         parts += ["", "📅 На сегодня задач с дедлайном нет."]
     if overdue:
         parts += ["", "🔴 <b>Просрочено</b>", *_lines(overdue, users, group.timezone)]
+    if plans:
+        from app.services.report_service import plans_block
+        parts += plans_block(plans)
     parts += ["", DUA_BLOCK, "", "Хорошего и продуктивного дня! ✨"]
     return "\n".join(parts)
 
@@ -169,9 +173,11 @@ async def send_due_digests(session_factory, sender: Sender, now: datetime, defau
                 overdue = list((await s.execute(select(Task).where(Task.group_id == g.id, Task.status == "OVERDUE")
                                                 .order_by(Task.deadline))).scalars())
                 users = await _users_map(s, [t.assignee_id for t in today_tasks + overdue])
+                from app.services.report_service import morning_plans
+                plans = await morning_plans(s, g.id, local.date())
             delete_at = datetime.combine(local.date(), time(MORNING_UNTIL, 0), get_zone(g.timezone)).astimezone(timezone.utc)
             sent += await _send(session_factory, sender, g.telegram_chat_id, "DAILY", local.date(),
-                                build_group_morning(g, today_tasks, overdue, users, local.date()), delete_at)
+                                build_group_morning(g, today_tasks, overdue, users, local.date(), plans), delete_at)
         if (local.weekday() == WEEKLY_WEEKDAY and WEEKLY_FROM <= local.hour < WEEKLY_UNTIL
                 and await claim(session_factory, g.telegram_chat_id, "WEEKLY", local.date())):
             week_ago = now - timedelta(days=7)

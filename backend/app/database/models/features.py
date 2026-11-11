@@ -202,3 +202,40 @@ class AiUsage(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     for_date: Mapped[date] = mapped_column(Date, primary_key=True)
     n: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ReportSubscriber(Base, IdMixin):
+    """Who has reported at least once: they are reminded to report on every working day until /reportoff."""
+    __tablename__ = "report_subscribers"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", name="uq_report_sub"),)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class Report(Base, IdMixin):
+    """Daily stand-up: what was done today / what is planned for tomorrow. status DONE | SKIP."""
+    __tablename__ = "reports"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", "for_date", name="uq_report_day"),)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    for_date: Mapped[date] = mapped_column(Date)
+    done_text: Mapped[str | None] = mapped_column(Text)
+    plan_text: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String, default="DONE")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class ReportSession(Base, IdMixin):
+    """An unfinished /report dialog. One per (chat, person), so simultaneous reporters never mix up."""
+    __tablename__ = "report_sessions"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", name="uq_report_session"),)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    stage: Mapped[str] = mapped_column(String, default="DONE")  # DONE -> PLAN
+    done_text: Mapped[str | None] = mapped_column(Text)
+    msg_ids: Mapped[str] = mapped_column(Text, default="")  # comma-separated messages to clean up at the end
+    for_date: Mapped[date] = mapped_column(Date)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())

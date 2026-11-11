@@ -4,13 +4,14 @@ from datetime import date, timedelta
 from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
 
 log = logging.getLogger(__name__)
-VERSION = 5  # bump after changing the lists below
+VERSION = 6  # bump after changing the lists below
 
 GROUP = [("task", "Создать задачу (по шагам)"), ("remind", "Напоминание себе"), ("today", "Что на сегодня"),
          ("tasks", "Задачи команды"), ("mytasks", "Мои задачи"), ("done", "Отметить выполненной"),
          ("cancel", "Отменить задачу"), ("deadline", "Изменить дедлайн"), ("assign", "Переназначить (ответом)"),
          ("taskinfo", "Подробности задачи"), ("sub", "Чек-лист задачи"), ("reminders", "Мои напоминания"),
          ("repeats", "Повторяющиеся задачи"), ("stats", "Статистика и нагрузка"), ("digest", "Сводки группы"),
+         ("report", "Сдать отчёт за день"), ("reports", "Последние отчёты"),
          ("clear", "Очистить сообщения бота (админы)"), ("timezone", "Часовой пояс группы"), ("app", "Открыть приложение"), ("help", "Справка")]
 PRIVATE = [("today", "Мой день"), ("plan", "План дня"), ("remind", "Новое напоминание"),
            ("reminders", "Мои напоминания"), ("add", "Добавить во «Входящие»"), ("inbox", "Входящие"),

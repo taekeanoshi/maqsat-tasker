@@ -98,11 +98,15 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
         await ReminderService.purge_expired_drafts(s, now)
         from app.services.clear_service import purge_old
         await purge_old(s, now)
+        from app.services.report_service import purge_sessions
+        await purge_sessions(s, now)
         await s.commit()
     reminders = await deliver_due_reminders(session_factory, sender, now, default_tz)
     from app.services.focus_service import advance_focus
     focus = await advance_focus(session_factory, sender, now, default_tz)
     digests = await send_due_digests(session_factory, sender, now, default_tz)
+    from app.services.report_service import send_report_reminders, send_weekly_reports
+    rep = await send_report_reminders(session_factory, sender, now) + await send_weekly_reports(session_factory, sender, now)
     deleted = await run_deletions(session_factory, sender, now)
     processed = await deliver_pending(session_factory, sender, bot_username, short_name, now, default_tz)
     await daily_size_check(session_factory, getattr(sender, "bot", None), now)
@@ -110,7 +114,7 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
     await sync_if_needed(session_factory, getattr(sender, "bot", None))
     return {"overdue": len(overdue), "recurring_created": spawned, "digests": digests, "deleted": deleted,
             "processed": processed, "reminders": reminders,
-            "focus": focus}
+            "focus": focus, "reports": rep}
 
 
 async def run_forever(session_factory, sender: Sender, bot_username: str, short_name: str = "app",
