@@ -21,7 +21,11 @@ class ActiveReport(BaseFilter):
     async def __call__(self, message: Message, session=None, group=None, user=None) -> bool | dict:
         if group is None or user is None or not message.text or message.text.startswith("/"):
             return False
-        row = await rs.get_session(session, group.id, user.id, utcnow())
+        try:  # a savepoint keeps the message transaction usable if the reports tables are missing
+            async with session.begin_nested():
+                row = await rs.get_session(session, group.id, user.id, utcnow())
+        except Exception:
+            return False
         return {"rsession": row} if row is not None else False
 
 
