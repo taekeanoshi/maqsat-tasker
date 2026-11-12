@@ -90,3 +90,23 @@ async def test_weekly_summary_fallback_without_ai(session_factory, world, sessio
     assert await rs.send_weekly_reports(session_factory, sender, fri) == 1
     assert "Запустил бота" in sender.sent[0][1]
     assert await rs.send_weekly_reports(session_factory, sender, fri) == 0
+
+
+async def test_sheet_push(monkeypatch):
+    import httpx
+    from datetime import date
+    from app.core.config import get_settings
+    from app.services import sheets_service
+    s = get_settings()
+    monkeypatch.setattr(s, "sheets_webhook_url", "https://script.example/exec")
+    monkeypatch.setattr(s, "sheets_webhook_token", "t0k")
+    seen = []
+
+    def handler(req):
+        seen.append(req.content.decode())
+        return httpx.Response(200, text="ok")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        assert await sheets_service.push_report(date(2026, 11, 12), "@bob", "Сделал X", c)
+    assert "12.11.2026" in seen[0] and "Сделал X" in seen[0]
+    monkeypatch.setattr(s, "sheets_webhook_url", "")
+    assert not await sheets_service.push_report(date(2026, 11, 12), "@bob", "Y")

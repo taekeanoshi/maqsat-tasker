@@ -82,6 +82,8 @@ async def report_text(message: Message, session, user, group, rsession):
     await session.flush()
     await message.answer(rs.format_report(user, day, done, text), parse_mode="HTML")
     await _cleanup(message.bot, message.chat.id, ids)
+    from app.services.sheets_service import push_report
+    await push_report(day, display_name(user), done)
 
 
 async def _group_of(session, chat_id: int) -> Group | None:

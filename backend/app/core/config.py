@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""  # free Google AI Studio key: calories from a meal photo
     gemini_model: str = "gemini-3.1-flash-lite"
     food_ai_daily_limit: int = 10  # photos per user per day (keeps the free quota for everybody)
+    sheets_webhook_url: str = ""  # Google Apps Script web app that appends report rows to the team sheet
+    sheets_webhook_token: str = ""
     quiet_hours: str = "22:30-07:00"  # automatic notifications are held in this window (local time); "" = off
 
     @field_validator("bot_token")
