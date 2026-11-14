@@ -173,3 +173,56 @@ async def reports_page(cb: CallbackQuery, session):
     except Exception:
         pass
     await cb.answer()
+
+
+SYNC_LIMIT = 60
+
+
+@router.message(Command("reportsync"))
+@handle_errors
+async def reportsync_cmd(message: Message, session, group, member):
+    from app.services import sheets_service
+    from app.services.permission_service import PermissionService
+    if group is None:
+        await message.answer("Команда работает в группе.")
+        return
+    PermissionService.ensure_group_admin(member)
+    if not sheets_service.enabled():
+        await message.answer("Выгрузка в таблицу не подключена: нет SHEETS_WEBHOOK_URL / SHEETS_WEBHOOK_TOKEN.")
+        return
+    n = await rs.count_done(session, group.id)
+    if n == 0:
+        await message.answer("Старых отчётов для выгрузки нет.")
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"📤 Выгрузить ({min(n, SYNC_LIMIT)})", callback_data="rsync:go"),
+        InlineKeyboardButton(text="Отмена", callback_data="rsync:no")]])
+    await message.answer(f"Выгрузить прошлые отчёты в таблицу: {n} шт.?\n"
+                         "Делайте это один раз, иначе в таблице будут дубли. "
+                         f"За один запуск выгружается до {SYNC_LIMIT} самых старых отчётов.", reply_markup=kb)
+
+
+@router.callback_query(F.data.in_({"rsync:go", "rsync:no"}))
+@handle_cb_errors
+async def reportsync_cb(cb: CallbackQuery, session):
+    from app.bot.handlers.clear import _is_admin
+    from app.services import sheets_service
+    if not await _is_admin(cb.bot, cb.message.chat.id, cb.from_user.id):
+        await cb.answer("Только админы группы.", show_alert=True)
+        return
+    if cb.data == "rsync:no":
+        await cb.answer("Отменено")
+        await cb.message.delete()
+        return
+    g = await _group_of(session, cb.message.chat.id)
+    if g is None:
+        await cb.answer()
+        return
+    await cb.answer("Выгружаю…")
+    rows = await rs.done_rows(session, g.id, SYNC_LIMIT)
+    await session.commit()  # release the connection before the slow part
+    ok = 0
+    for day, name, done in rows:  # one by one: keeps the sheet in date order
+        ok += await sheets_service.push_report(day, name, done)
+    await cb.message.edit_text(f"📤 Выгружено в таблицу: {ok} из {len(rows)}."
+                               + ("" if ok == len(rows) else " Часть не ушла, проверьте ссылку и токен."))

@@ -297,3 +297,15 @@ def table(rows: list[tuple[Report, User]], with_name: bool, title: str, page: in
                 lines += [f"   {w}" for w in wrapped[1:4]]
         lines.append("─" * 20)
     return (f"📋 <b>{_e(title)}</b> · стр. {page + 1}/{pages}\n<pre>{html.escape(chr(10).join(lines[:-1]))}</pre>")
+
+
+async def count_done(session, group_id) -> int:
+    return (await session.execute(select(func.count()).select_from(Report).where(
+        Report.group_id == group_id, Report.status == "DONE", Report.done_text.is_not(None)))).scalar_one()
+
+
+async def done_rows(session, group_id, limit: int) -> list[tuple[date, str, str]]:
+    rows = (await session.execute(select(Report, User).join(User, User.id == Report.user_id).where(
+        Report.group_id == group_id, Report.status == "DONE", Report.done_text.is_not(None))
+        .order_by(Report.for_date, Report.created_at).limit(limit))).all()
+    return [(r.for_date, display_name(u), r.done_text) for r, u in rows]

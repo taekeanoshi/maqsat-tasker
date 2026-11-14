@@ -110,3 +110,13 @@ async def test_sheet_push(monkeypatch):
     assert "12.11.2026" in seen[0] and "Сделал X" in seen[0]
     monkeypatch.setattr(s, "sheets_webhook_url", "")
     assert not await sheets_service.push_report(date(2026, 11, 12), "@bob", "Y")
+
+
+async def test_done_rows_oldest_first(session_factory, world, session):
+    from datetime import date
+    await rs.save_report(session, world["g1"].id, world["alice"].id, date(2026, 11, 10), "позже", "p")
+    await rs.save_report(session, world["g1"].id, world["bob"].id, date(2026, 11, 9), "раньше", "p")
+    await rs.save_report(session, world["g1"].id, world["bob"].id, date(2026, 11, 11), None, None, "SKIP")
+    await session.commit()
+    rows = await rs.done_rows(session, world["g1"].id, 60)
+    assert [r[2] for r in rows] == ["раньше", "позже"] and await rs.count_done(session, world["g1"].id) == 2
