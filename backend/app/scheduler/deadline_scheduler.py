@@ -115,7 +115,8 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
         rep = await send_report_reminders(session_factory, sender, now) + await send_weekly_reports(session_factory, sender, now)
     except Exception as e:
         rep = 0
-        log.warning("reports tick skipped: %s", type(e).__name__)
+        log.exception("reports tick failed")
+        await alerts.notify_admin(getattr(sender, "bot", None), "reports", e)  # make a silent failure visible
     deleted = await run_deletions(session_factory, sender, now)
     processed = await deliver_pending(session_factory, sender, bot_username, short_name, now, default_tz)
     await daily_size_check(session_factory, getattr(sender, "bot", None), now)
