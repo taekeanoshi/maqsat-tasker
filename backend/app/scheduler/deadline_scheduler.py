@@ -117,6 +117,13 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
         rep = 0
         log.exception("reports tick failed")
         await alerts.notify_admin(getattr(sender, "bot", None), "reports", e)  # make a silent failure visible
+    videos = 0
+    try:
+        from app.services.synthesia_service import check_finished
+        videos = await check_finished(session_factory, sender, now)
+    except Exception as e:
+        log.exception("synthesia check failed")
+        await alerts.notify_admin(getattr(sender, "bot", None), "synthesia", e)
     deleted = await run_deletions(session_factory, sender, now)
     processed = await deliver_pending(session_factory, sender, bot_username, short_name, now, default_tz)
     await daily_size_check(session_factory, getattr(sender, "bot", None), now)
@@ -124,7 +131,7 @@ async def run_once(session_factory, sender: Sender, bot_username: str, short_nam
     await sync_if_needed(session_factory, getattr(sender, "bot", None))
     return {"overdue": len(overdue), "recurring_created": spawned, "digests": digests, "deleted": deleted,
             "processed": processed, "reminders": reminders,
-            "focus": focus, "reports": rep}
+            "focus": focus, "reports": rep, "videos": videos}
 
 
 async def run_forever(session_factory, sender: Sender, bot_username: str, short_name: str = "app",

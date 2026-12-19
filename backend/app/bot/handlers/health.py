@@ -109,7 +109,8 @@ async def meal_photo(message: Message, session, user, session_factory):
     wait = await message.answer("🔍 Смотрю на фото…")
     try:
         buf = await message.bot.download(message.photo[-1])
-        est = await vision_service.analyze_food(buf.read(), "image/jpeg", message.caption or "")
+        est = await vision_service.analyze_food(buf.read(), "image/jpeg", message.caption or "",
+                                                session_factory=session_factory)
     except Exception:
         await vision_service.refund_quota(session, user.id, _tz())
         await session.commit()
