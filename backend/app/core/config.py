@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     food_ai_daily_limit: int = 10  # photos per user per day (keeps the free quota for everybody)
     sheets_webhook_url: str = ""  # Google Apps Script web app that appends report rows to the team sheet
     sheets_webhook_token: str = ""
+    anthropic_api_key: str = ""  # Claude: /ai requests, files, weekly summaries, food photos
+    ai_model_smart: str = "claude-sonnet-5-5"  # reports, files, answers in chat
+    ai_model_fast: str = "claude-haiku-5-5"  # cheap jobs and everything after the soft budget
+    ai_budget_soft_usd: float = 55.0  # this month's spend after which only the fast model is used
+    ai_budget_hard_usd: float = 70.0  # this month's spend after which AI stops until the 1st
+    ai_daily_requests_per_user: int = 40  # /ai requests per person per day
+    synthesia_api_key: str = ""  # Synthesia API key (Creator plan or higher)
     quiet_hours: str = "22:30-07:00"  # automatic notifications are held in this window (local time); "" = off
 
     @field_validator("bot_token")

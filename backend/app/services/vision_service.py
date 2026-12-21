@@ -1,4 +1,5 @@
-"""Calories from a meal photo through the free Google AI Studio (Gemini) API. The photo is never stored."""
+"""Calories from a meal photo: Claude (cheap Haiku model) when ANTHROPIC_API_KEY is set, else the free Gemini API.
+The photo is never stored."""
 import base64
 import json
 import logging
@@ -48,8 +49,37 @@ class FoodEstimate:
     carbs: int | None
 
 
+CLAUDE_SCHEMA = {"type": "object", "additionalProperties": False,
+                 "properties": {"is_food": {"type": "boolean"}, "dish": {"type": "string"}, "kcal": {"type": "integer"},
+                                "protein_g": {"type": "integer"}, "fat_g": {"type": "integer"},
+                                "carbs_g": {"type": "integer"}},
+                 "required": ["is_food", "dish", "kcal", "protein_g", "fat_g", "carbs_g"]}
+
+
 def enabled() -> bool:
-    return bool(get_settings().gemini_api_key)
+    s = get_settings()
+    return bool(s.anthropic_api_key or s.gemini_api_key)
+
+
+async def _analyze_claude(image: bytes, mime: str, hint_text: str, session_factory) -> FoodEstimate:
+    from app.services import ai_service
+    if session_factory is None:
+        from app.database.session import SessionLocal as session_factory
+    mime = mime if mime in ("image/jpeg", "image/png", "image/webp", "image/gif") else "image/jpeg"
+    content = [{"type": "image", "source": {"type": "base64", "media_type": mime,
+                                            "data": base64.b64encode(image).decode()}},
+               {"type": "text", "text": PROMPT.format(hint=hint_text)}]
+    try:
+        resp, _ = await ai_service.create(session_factory, kind="fast", system="Отвечай только JSON по схеме.",
+                                          messages=[{"role": "user", "content": content}], max_tokens=2000,
+                                          output_format={"type": "json_schema", "schema": CLAUDE_SCHEMA})
+    except (ai_service.AIBusy, ai_service.AIBudgetExhausted) as e:
+        raise FoodAIBusy(e.user_message) from e
+    except ai_service.AINotConfigured as e:
+        raise FoodAINotConfigured() from e
+    if resp.stop_reason == "refusal":
+        raise FoodAIFailed()
+    return parse_estimate(ai_service.text_of(resp))
 
 
 def parse_estimate(raw: str) -> FoodEstimate:
@@ -71,13 +101,15 @@ def parse_estimate(raw: str) -> FoodEstimate:
 
 
 async def analyze_food(image: bytes, mime: str = "image/jpeg", hint: str = "",
-                       client: httpx.AsyncClient | None = None) -> FoodEstimate:
+                       client: httpx.AsyncClient | None = None, session_factory=None) -> FoodEstimate:
     s = get_settings()
-    if not s.gemini_api_key:
+    if not (s.anthropic_api_key or s.gemini_api_key):
         raise FoodAINotConfigured()
     if len(image) > MAX_IMAGE_BYTES:
         raise FoodAIFailed("Фото слишком большое. Пришлите фото поменьше.")
     hint_text = f"Подсказка от пользователя: {hint.strip()[:200]}." if hint.strip() else ""
+    if s.anthropic_api_key:
+        return await _analyze_claude(image, mime, hint_text, session_factory)
     body = {"contents": [{"parts": [{"text": PROMPT.format(hint=hint_text)},
                                     {"inline_data": {"mime_type": mime, "data": base64.b64encode(image).decode()}}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA,

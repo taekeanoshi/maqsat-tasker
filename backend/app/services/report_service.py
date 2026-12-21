@@ -1,4 +1,4 @@
-"""Stand-up reports: /report dialog state, reminders, Friday summary (Gemini + plain fallback), paging."""
+"""Stand-up reports: /report dialog state, reminders, Friday summary (Claude, else Gemini, else plain), paging."""
 import html
 import logging
 import textwrap
@@ -189,9 +189,26 @@ def plain_week(rows: list[tuple[User, list[Report]]], skipped: int = 0) -> str:
     return "\n".join(out)
 
 
-async def ai_week_summary(rows: list[tuple[User, list[Report]]]) -> str | None:
+WEEK_SYSTEM = ("Ты помощник тимлида команды, которая делает учебные видео в Synthesia. По ежедневным отчётам "
+               "пишешь короткий итог недели на русском. Только по данным отчётов, ничего не выдумывай. "
+               "Без markdown и HTML, пункты через «•». До 1200 символов.")
+
+
+async def ai_week_summary(rows: list[tuple[User, list[Report]]], session_factory=None) -> str | None:
     s = get_settings()
-    if not s.gemini_api_key or not rows:
+    if not rows:
+        return None
+    if s.anthropic_api_key and session_factory is not None:
+        from app.services import ai_service
+        data = "\n".join(f"{display_name(u)} | {r.for_date:%d.%m} | сделал: {r.done_text} | планировал: {r.plan_text}"
+                         for u, reps in rows for r in reps)[:40000]
+        text = await ai_service.simple_text(session_factory, WEEK_SYSTEM, (
+            "Отчёты сотрудников за неделю. Напиши: 1) главные результаты команды (2-4 пункта), 2) по каждому "
+            "сотруднику одна строка с главным, 3) что перешло на следующую неделю или осталось без результата."
+            "\n\n" + data), kind="smart", max_tokens=3000)
+        if text:
+            return text[:3500]
+    if not s.gemini_api_key:
         return None
     data = "\n".join(f"{display_name(u)} | {r.for_date:%d.%m} | сделал: {r.done_text} | планировал: {r.plan_text}"
                      for u, reps in rows for r in reps)[:12000]
@@ -236,7 +253,7 @@ async def send_weekly_reports(session_factory, sender: Sender, now: datetime) ->
         for r in reps:
             by.setdefault(r.user_id, []).append(r)
         rows = [(users[uid], rs) for uid, rs in by.items() if uid in users]
-        ai = await ai_week_summary(rows)
+        ai = await ai_week_summary(rows, session_factory)
         head = f"📈 <b>Итоги недели по отчётам</b> ({date_ru(monday)} – {date_ru(local.date())})\n\n"
         body = _e(ai) if ai else plain_week(rows)
         foot = "\n\n<i>Итог подготовлен ИИ по отчётам команды.</i>" if ai else ""

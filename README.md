@@ -1,5 +1,7 @@
 # Maqsat Tasker
 
+> Восстановление после простоя и подключение Claude + Synthesia: **[docs/SETUP_RU.md](docs/SETUP_RU.md)**.
+
 Управление задачами команды внутри Telegram: бот **@maksatasker_bot** + Telegram Mini App + FastAPI + Supabase PostgreSQL.
 Бот и Mini App — два интерфейса одной системы: общий backend, общие сервисы, одна база.
 
@@ -81,6 +83,10 @@ docker-compose.yml            api + worker + frontend (PostgreSQL — тольк
 | `WEBHOOK_SECRET` | backend | случайная строка, проверяется в заголовке Telegram |
 | `CRON_SECRET` | backend | случайная строка для `/internal/cron/tick` |
 | `DB_NULL_POOL` | backend | `true` на serverless или с transaction pooler (порт 6543) |
+| `ANTHROPIC_API_KEY` | backend | ключ Claude: `/ai`, файлы, итоги недели, фото еды |
+| `AI_MODEL_SMART`, `AI_MODEL_FAST` | backend | `claude-sonnet-5-5` и `claude-haiku-5-5` |
+| `AI_BUDGET_SOFT_USD`, `AI_BUDGET_HARD_USD` | backend | месячный бюджет ИИ: 55 $ — переход на дешёвую модель, 70 $ — стоп |
+| `SYNTHESIA_API_KEY` | backend | ключ API Synthesia: `/videos`, уведомления о готовых видео |
 | `VITE_API_URL`, `VITE_BOT_USERNAME` | frontend | публичные настройки сборки |
 
 Секреты: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.

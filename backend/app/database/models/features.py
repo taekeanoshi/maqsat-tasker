@@ -1,6 +1,7 @@
 import uuid
 from datetime import date, datetime
-from sqlalchemy import (BigInteger, Boolean, Date, ForeignKey, Integer, SmallInteger, String, Text,
+from decimal import Decimal
+from sqlalchemy import (BigInteger, Boolean, Date, ForeignKey, Integer, Numeric, SmallInteger, String, Text,
                         UniqueConstraint, func)
 from sqlalchemy.orm import Mapped, mapped_column
 from .base import Base, IdMixin, UTCDateTime
@@ -239,3 +240,41 @@ class ReportSession(Base, IdMixin):
     msg_ids: Mapped[str] = mapped_column(Text, default="")  # comma-separated messages to clean up at the end
     for_date: Mapped[date] = mapped_column(Date)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class AiSpend(Base):
+    """Claude spend per calendar month (UTC), for the monthly budget."""
+    __tablename__ = "ai_spend"
+    month: Mapped[str] = mapped_column(String, primary_key=True)  # "2026-12"
+    usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=0)
+    calls: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    output_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class AiRequest(Base):
+    """One /ai request per Telegram message: protects against webhook retries and counts the daily limit."""
+    __tablename__ = "ai_requests"
+    __table_args__ = (UniqueConstraint("chat_id", "message_id", name="uq_ai_request"),)
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    message_id: Mapped[int] = mapped_column(BigInteger)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class SynthesiaWatch(Base, IdMixin):
+    """Groups that get a message when a Synthesia video is ready, and video ids already announced."""
+    __tablename__ = "synthesia_watch"
+    __table_args__ = (UniqueConstraint("group_id", name="uq_synthesia_watch"),)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    since: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class SynthesiaSeen(Base):
+    """Video ids whose final status was already announced (one row per video)."""
+    __tablename__ = "synthesia_seen"
+    video_id: Mapped[str] = mapped_column(String, primary_key=True)
+    status: Mapped[str] = mapped_column(String)
+    seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
